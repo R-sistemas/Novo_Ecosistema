@@ -102,8 +102,9 @@ export function montarVendas(ctx) {
   });
   limparPagamento();
   renderizar();
-  configurarCancelamentos({
-    comandaAtual: ctx.comandaAberta,
+  const cancelamentos = configurarCancelamentos({
+    dialogo: el("dialogo-cancelamentos"),
+    empresa: () => el("empresa").value,
     atualizar: (id, resultado) => {
       if (resultado === "cancelado" && ctx.comandaAberta()?.id === id) {
         ctx.setComandaAberta(undefined);
@@ -116,6 +117,9 @@ export function montarVendas(ctx) {
       void carregarCozinha();
     },
   });
+  el("abrir-cancelamentos-caixa").onclick = () => cancelamentos.abrir(ctx.comandaAberta()?.comanda);
+  el("abrir-cancelamentos-gestor").onclick = () => cancelamentos.abrir();
+  el("operacao").addEventListener("invalidar-loja", cancelamentos.limpar);
   configurarAdicionais({
     el,
     operar,

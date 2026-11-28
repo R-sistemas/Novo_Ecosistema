@@ -230,7 +230,12 @@ test("Chrome sobrepõe rascunho à vitrine real do ensaio e abre o cardápio atu
     });
     await pagina.getByLabel("Logo",{exact:true}).setInputFiles({name:"logo.png",mimeType:"image/png",buffer:Buffer.from(png)});
     await pagina.waitForFunction(()=>document.querySelector("[data-previa-logo]").naturalWidth===2);
+    await pagina.getByLabel("Arte da mensagem de agradecimento",{exact:true}).setInputFiles({
+      name:"agradecimento.png",mimeType:"image/png",buffer:Buffer.from(png)
+    });
+    await previa.locator("[data-previa-agradecimento]:visible").waitFor();
     assert.match(await previa.locator("[data-previa-logo]").getAttribute("src"),/^data:image\/webp;base64,/);
+    await pagina.locator('select[name="cardapio_fundo"]').selectOption("#ffffff");
     await pagina.getByLabel("Link do Google Maps").fill("https://www.google.com/maps?q=-16.2,-48.2");
     await pagina.getByLabel("Habilitar pagamento na entrega").check();
     assert.equal(await previa.evaluate(node=>node.style.getPropertyValue("--verde")),"#226655");
@@ -239,9 +244,20 @@ test("Chrome sobrepõe rascunho à vitrine real do ensaio e abre o cardápio atu
     await pagina.getByText("Preferências salvas.",{exact:true}).waitFor();
     assert.equal(await aceita("a"),true);
     assert.deepEqual((await publicacao("a")).mapa_centro,{latitude:-16.2,longitude:-48.2});
+    await pagina.getByRole("button",{name:"Restaurar padrão",exact:true}).click();
+    assert.equal(await pagina.getByLabel("Cor principal").inputValue(),"#175d2d");
+    assert.equal(await pagina.locator('select[name="cardapio_fundo"]').inputValue(),"#f4f6f2");
+    assert.equal(await previa.locator('[data-previa-logo]:visible, [data-previa-agradecimento]:visible').count(),0);
+    assert.equal((await publicacao("a")).cor,"#226655");
+    await pagina.getByRole("button",{name:"Salvar preferências"}).click();
+    await pagina.getByText("Preferências salvas.",{exact:true}).waitFor();
+    const restaurada = (await prefs("a",a)).rows[0].dados;
+    assert.deepEqual([restaurada.cardapio_cor,restaurada.cardapio_fundo,restaurada.cardapio_logo,restaurada.cardapio_agradecimento],
+      ["#175d2d","#f4f6f2",null,null]);
+    assert.equal(await aceita("a"),true);
     await pagina.goto(base+"/cardapio.html?loja=a");
     await pagina.locator("#loja").getByText("Loja A",{exact:true}).waitFor();
-    assert.equal(await pagina.locator("html").evaluate(e=>e.style.getPropertyValue("--verde")),"#226655");
+    assert.equal(await pagina.locator("html").evaluate(e=>e.style.getPropertyValue("--verde")),"#175d2d");
   }finally{servidor.close();await navegador.close();}
 });
 

@@ -45,7 +45,7 @@ const visao = prepararVisao(el("area-visao"),{
 });
 async function mostrarArea(area,opcoes={}) {
   if (!lojaAutorizada || consultando || (financeiro.somenteLicenca() && area !== "financeiro")) return;
-  pedidos.limparDetalhe();
+  pedidos.limpar();
   entregas.limpar();
   financeiro.limpar();
   areaAtiva = area;
@@ -144,7 +144,7 @@ async function selecionarLoja() {
   lojaAutorizada = false;
   financeiro.limparLoja();
   mostrarCredencialMP();
-  pedidos.limparDetalhe();
+  pedidos.limpar();
   entregas.limpar();
   el("area-financeiro").hidden = el("area-entregas").hidden = true;
   el("area-mesas").hidden = el("area-pedidos").hidden = el("area-visao").hidden = true;

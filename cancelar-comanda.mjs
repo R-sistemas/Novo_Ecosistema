@@ -1,20 +1,65 @@
-import { vigiaDaLoja } from "./pdv/regras/contexto-loja.mjs";
 import { listarCancelamentos, resolverCancelamento, solicitarCancelamento } from "./pdv/dados/comandas.mjs";
 
-const el = id => document.getElementById(id);
 const etapas = { novo: "Novo", preparo: "Em preparo", pronto: "Pronto", entregue: "Entregue" };
 
-export function configurarCancelamentos({ comandaAtual, atualizar }) {
-  const dialogo = el("dialogo-cancelamentos");
+export function inserirDialogoCancelamentos(raiz) {
+  const modelo = document.createElement("template");
+  modelo.innerHTML = `<dialog id="dialogo-cancelamentos" class="frente-comandas" aria-labelledby="titulo-cancelamentos">
+<h2 id="titulo-cancelamentos">Cancelamentos de comanda</h2>
+<p>Comandas de mesa sem cobrança ou recebimento. Depois de iniciado o preparo, o gestor decide sobre o cancelamento.</p>
+<form id="buscar-cancelamentos">
+  <label for="numero-cancelamentos">Número da comanda ou da mesa</label><input id="numero-cancelamentos" type="search" inputmode="numeric">
+  <button type="submit" class="secondary">Buscar ou atualizar</button>
+</form>
+<div id="lista-cancelamentos"></div>
+<form id="form-cancelamento" hidden>
+  <p id="comanda-cancelamento"></p>
+  <div id="decisao-cancelamento" hidden><label for="resultado-cancelamento">Decisão do gestor</label>
+  <select id="resultado-cancelamento"><option value="aprovar">Aprovar cancelamento</option><option value="negar">Negar e retomar pedido</option></select></div>
+  <label id="rotulo-motivo-cancelamento" for="motivo-cancelamento">Motivo</label>
+  <textarea id="motivo-cancelamento" minlength="3" maxlength="240" rows="2" required></textarea>
+  <button id="confirmar-cancelamento">Confirmar</button>
+</form>
+<p id="aviso-cancelamento" role="status"></p>
+<details id="historico-cancelamentos" hidden><summary>Últimas decisões</summary><ul id="lista-historico-cancelamentos"></ul></details>
+<button id="fechar-cancelamentos" type="button" class="secondary">Voltar</button>
+</dialog>`;
+  const dialogo = modelo.content.firstElementChild;
+  raiz.append(dialogo);
+  return dialogo;
+}
+
+export function configurarCancelamentos({ dialogo, empresa, atualizar }) {
+  const el = id => dialogo.querySelector("#" + id);
   const busca = el("buscar-cancelamentos");
   const formulario = el("form-cancelamento");
   const motivo = el("motivo-cancelamento");
   const rotulo = el("rotulo-motivo-cancelamento");
   const decisao = el("resultado-cancelamento");
   const aviso = el("aviso-cancelamento");
-  const empresa = () => el("empresa").value;
-  let selecionada;
-  let tentativa;
+  let selecionada, tentativa, geracao = 0;
+
+  function vigia() {
+    const atual = geracao;
+    const loja = empresa();
+    return () => atual === geracao && empresa() === loja;
+  }
+
+  function limpar() {
+    geracao++;
+    selecionada = tentativa = undefined;
+    dialogo.inert = false;
+    if (dialogo.open) dialogo.close();
+    busca.reset();
+    formulario.reset();
+    formulario.hidden = true;
+    el("comanda-cancelamento").textContent = aviso.textContent = "";
+    el("lista-cancelamentos").replaceChildren();
+    el("lista-historico-cancelamentos").replaceChildren();
+    const historico = el("historico-cancelamentos");
+    historico.hidden = true;
+    historico.open = false;
+  }
 
   function escolher(comanda, gestor) {
     selecionada = comanda;
@@ -37,7 +82,7 @@ export function configurarCancelamentos({ comandaAtual, atualizar }) {
   }
 
   async function carregar() {
-    const vigente = vigiaDaLoja(el("empresa"));
+    const vigente = vigia();
     formulario.hidden = true;
     const { comandas, gestor, historico } = await listarCancelamentos({
       p_empresa: empresa(), p_busca: el("numero-cancelamentos").value
@@ -75,7 +120,7 @@ export function configurarCancelamentos({ comandaAtual, atualizar }) {
 
   async function executarNoDialogo(acao) {
     if (dialogo.inert) return;
-    const vigente = vigiaDaLoja(el("empresa"));
+    const vigente = vigia();
     dialogo.inert = true;
     aviso.textContent = "";
     try { await acao(); }
@@ -84,28 +129,24 @@ export function configurarCancelamentos({ comandaAtual, atualizar }) {
   }
 
   function abrir(numero) {
-    busca.reset();
+    if (dialogo.open || !empresa()) return;
+    limpar();
     el("numero-cancelamentos").value = numero ?? "";
-    el("lista-cancelamentos").replaceChildren();
-    el("historico-cancelamentos").hidden = true;
     dialogo.showModal();
     void executarNoDialogo(carregar);
   }
 
-  el("operacao").addEventListener("invalidar-loja", () => {
-    selecionada = tentativa = undefined;
-    dialogo.inert = false;
-  });
-  el("abrir-cancelamentos-caixa").onclick = () => abrir(comandaAtual()?.comanda);
-  el("abrir-cancelamentos-gestor").onclick = () => abrir();
-  el("fechar-cancelamentos").onclick = () => dialogo.close();
-  dialogo.addEventListener("cancel", evento => { if (dialogo.inert) evento.preventDefault(); });
+  el("fechar-cancelamentos").onclick = limpar;
+  dialogo.oncancel = evento => {
+    evento.preventDefault();
+    if (!dialogo.inert) limpar();
+  };
   decisao.onchange = atualizarMotivo;
   busca.onsubmit = evento => { evento.preventDefault(); void executarNoDialogo(carregar); };
   formulario.onsubmit = evento => {
     evento.preventDefault();
     void executarNoDialogo(async () => {
-      const vigente = vigiaDaLoja(el("empresa"));
+      const vigente = vigia();
       const comanda = selecionada;
       if (!comanda) return;
       let resultado;
@@ -129,4 +170,5 @@ export function configurarCancelamentos({ comandaAtual, atualizar }) {
       if (vigente()) aviso.textContent = mensagens[resultado];
     });
   };
+  return { abrir, limpar };
 }

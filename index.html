@@ -121,26 +121,6 @@
 <button id="fechar-pesagem" type="button" class="secondary">Voltar</button>
 </dialog>
 </div>
-<dialog id="dialogo-cancelamentos" class="frente-comandas" aria-labelledby="titulo-cancelamentos">
-<h2 id="titulo-cancelamentos">Cancelamentos de comanda</h2>
-<p>Comandas de mesa sem cobrança ou recebimento. Depois de iniciado o preparo, o gestor decide sobre o cancelamento.</p>
-<form id="buscar-cancelamentos">
-  <label for="numero-cancelamentos">Número da comanda ou da mesa</label><input id="numero-cancelamentos" type="search" inputmode="numeric">
-  <button type="submit" class="secondary">Buscar ou atualizar</button>
-</form>
-<div id="lista-cancelamentos"></div>
-<form id="form-cancelamento" hidden>
-  <p id="comanda-cancelamento"></p>
-  <div id="decisao-cancelamento" hidden><label for="resultado-cancelamento">Decisão do gestor</label>
-  <select id="resultado-cancelamento"><option value="aprovar">Aprovar cancelamento</option><option value="negar">Negar e retomar pedido</option></select></div>
-  <label id="rotulo-motivo-cancelamento" for="motivo-cancelamento">Motivo</label>
-  <textarea id="motivo-cancelamento" minlength="3" maxlength="240" rows="2" required></textarea>
-  <button id="confirmar-cancelamento">Confirmar</button>
-</form>
-<p id="aviso-cancelamento" role="status"></p>
-<details id="historico-cancelamentos" hidden><summary>Últimas decisões</summary><ul id="lista-historico-cancelamentos"></ul></details>
-<button id="fechar-cancelamentos" type="button" class="secondary">Voltar</button>
-</dialog>
 <template data-pdv-parcial="administracao"></template>
 </div><p id="notice" role="status" aria-live="polite"></p>
 <dialog id="troca-loja-pdv" class="frente-comandas" aria-labelledby="titulo-troca-loja">

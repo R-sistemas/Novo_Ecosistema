@@ -1,3 +1,4 @@
+import { configurarCancelamentos, inserirDialogoCancelamentos } from "../../cancelar-comanda.mjs";
 import { listarPedidos, detalharPedido } from "../dados/pedidos.mjs";
 import { buscarNaPagina, enderecoTexto, estadoLogistico, estados, filtrosPedidos, horario, identificacao,
   itemResumo, origens, pagamento, valor } from "../regras/pedidos.mjs";
@@ -52,10 +53,15 @@ export function prepararPedidos(area) {
   const status = achar("[role=status]");
   const anterior = achar("[data-pedidos-anterior]");
   const proxima = achar("[data-pedidos-proxima]");
-  const dialogo = achar("dialog");
+  const dialogo = achar(".pedido-drawer");
   let empresa, filtros, pagina, cursores, proximo, pedidos;
   let consulta = 0;
   let detalhe = 0;
+  const dialogoCancelamentos = inserirDialogoCancelamentos(area);
+  dialogoCancelamentos.classList.add("pedido-drawer");
+  const cancelamentos = configurarCancelamentos({ dialogo:dialogoCancelamentos,
+    empresa:() => empresa, atualizar:() => void carregar(pagina ?? 0,cursores?.[pagina] ?? null) });
+  achar("[data-pedidos-cancelamentos]").onclick = () => cancelamentos.abrir();
 
   function limparDetalhe() {
     detalhe++;
@@ -142,5 +148,5 @@ export function prepararPedidos(area) {
     cursores = [];
     return carregar(0,null);
   }
-  return {abrirLoja, limparDetalhe};
+  return {abrirLoja, limpar() { limparDetalhe(); cancelamentos.limpar(); }};
 }
