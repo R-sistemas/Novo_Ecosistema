@@ -3,7 +3,8 @@ import { executar, executarApi } from "./supabase-pdv.mjs";
 import { estadosEntrega } from "./estado-entrega.mjs";
 import { criarAlertaPedidos } from "./alerta-pedidos.mjs";
 import { imprimirCozinha } from "./impressao-cozinha.mjs";
-import { contatoPedido } from "./kds/interface/contato-pedido.mjs";
+import { contatoPedido, ajustarPedido } from "./kds/interface/contato-pedido.mjs";
+import { mostrarPedidosOnline, falhaPedidosOnline, limparPedidosOnline, acompanharFilaVisivel } from "./pdv/interface/pedidos-online.mjs";
 
 const fila = document.getElementById("fila-cozinha");
 const aviso = document.getElementById("aviso-cozinha");
@@ -19,10 +20,7 @@ const acoes = {
   pronto: [["entregue", "Marcar entregue"]],
   entregue: []
 };
-let empresaExibida;
-let ultimaFila;
-let ultimosCancelamentos;
-let carregando;
+let empresaExibida, ultimaFila, ultimosCancelamentos, carregando, consultaFila;
 const falhasDespacho = new Map();
 const painelCancelamentos = document.getElementById("cancelamentos-kds");
 const listaCancelamentos = document.getElementById("lista-cancelamentos-kds");
@@ -52,13 +50,17 @@ export async function carregarCozinha() {
   if (!idEmpresa || carregando?.() || document.getElementById("area-vendas").hidden) return;
   const vigente = vigiaDaLoja(empresa);
   carregando = vigente;
+  const controller = kds ? undefined : new AbortController();
+  consultaFila = controller;
+  const prazo = controller && setTimeout(() => controller.abort(), 10_000);
   try {
     const [pedidos, cancelamentos] = await Promise.all([
-      executar("fila_cozinha", { p_empresa: idEmpresa }),
+      executar("fila_cozinha", { p_empresa: idEmpresa }, controller?.signal),
       kds ? executar("cancelamentos_recentes_kds", { p_empresa: idEmpresa }) : []
     ]);
     if (!vigente()) return;
     alerta.atualizar(idEmpresa, pedidos);
+    if (!kds) mostrarPedidosOnline(pedidos);
     exibirCancelamentos(cancelamentos);
     aviso.textContent = pedidos.length ? "" : "Nenhum pedido em andamento.";
     const atual = JSON.stringify(pedidos);
@@ -86,13 +88,7 @@ export async function carregarCozinha() {
       artigo.append(titulo, etapa, resumo);
       if (kds && !pedido.adicional) artigo.append(contatoPedido(pedido,idEmpresa,carregarCozinha));
       if (!kds) artigo.append(financeiro);
-      if (kds && pedido.edita_comanda && !pedido.cancelamento_pendente) {
-        const editar = document.createElement("button");
-        editar.type = "button";
-        editar.textContent = "Ajustar comanda";
-        editar.onclick = () => fila.dispatchEvent(new CustomEvent("ajustar-comanda", { detail: pedido.comanda }));
-        artigo.append(editar);
-      }
+      if (kds && pedido.edita_comanda && !pedido.cancelamento_pendente) artigo.append(ajustarPedido(pedido, fila));
       if (pedido.ajuste_pendente) return artigo;
       if (!kds && pedido.endereco_entrega) {
         const endereco = document.createElement("p");
@@ -184,17 +180,20 @@ export async function carregarCozinha() {
       return artigo;
     }));
   } catch (erro) {
-    if (vigente()) aviso.textContent = "Falha ao atualizar a cozinha. " + erro.message;
+    if (!vigente()) return;
+    aviso.textContent = "Falha ao atualizar a cozinha. " + erro.message;
+    if (!kds) falhaPedidosOnline();
   } finally {
-    if (carregando === vigente) carregando = undefined;
+    clearTimeout(prazo);
+    if (carregando === vigente) carregando = consultaFila = undefined;
   }
 }
 
 document.getElementById("operacao").addEventListener("invalidar-loja", () => {
   ultimaFila = empresaExibida = undefined;
+  consultaFila?.abort();
+  if (!kds) limparPedidosOnline();
   falhasDespacho.clear();
 });
 document.getElementById("atualizar-cozinha").onclick = carregarCozinha;
-setInterval(() => {
-  if (!document.hidden && !document.getElementById("operacao").hidden) void carregarCozinha();
-}, 5000);
+acompanharFilaVisivel(document.getElementById("operacao"), carregarCozinha);

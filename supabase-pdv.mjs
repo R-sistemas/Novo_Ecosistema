@@ -2,11 +2,12 @@ const url = "https://eyqxxlcmxlilgogxdcoq.supabase.co";
 let sessao;
 let renovacao;
 
-async function requisitar(caminho, dados, token, metodo = dados === undefined ? "GET" : "POST", base = url) {
+async function requisitar(caminho, dados, token, metodo = dados === undefined ? "GET" : "POST", base = url, signal) {
   const chave = document.querySelector('meta[name="supabase-key"]').content.trim();
   if (!chave) throw new Error("Configure a chave publicável do Supabase.");
   const resposta = await fetch(base + caminho, {
     method: metodo,
+    signal,
     headers: {
       apikey: chave,
       ...(token ? { Authorization: "Bearer " + token } : {}),
@@ -21,7 +22,7 @@ async function requisitar(caminho, dados, token, metodo = dados === undefined ? 
   return resultado;
 }
 
-export async function solicitar(caminho, dados, metodo, base) {
+export async function solicitar(caminho, dados, metodo, base, signal) {
   if (sessao && Date.now() >= sessao.expiraEm - 60_000) {
     if (!renovacao) {
       const atual = sessao;
@@ -35,7 +36,7 @@ export async function solicitar(caminho, dados, metodo, base) {
     }
     await renovacao;
   }
-  return requisitar(caminho, dados, sessao?.access_token, metodo, base);
+  return requisitar(caminho, dados, sessao?.access_token, metodo, base, signal);
 }
 
 function guardarSessao(nova) {
@@ -68,7 +69,7 @@ export async function criarMinhaConta(email, password) {
 }
 
 export const listar = consulta => solicitar("/rest/v1/" + consulta);
-export const executar = (nome, dados) => solicitar("/rest/v1/rpc/" + nome, dados);
+export const executar = (nome, dados, signal) => solicitar("/rest/v1/rpc/" + nome, dados, undefined, undefined, signal);
 export const executarApi = (caminho, dados) => solicitar("/api/" + caminho, dados, "POST", "");
 
 export function solicitarRecuperacaoSenha(email, destino) {

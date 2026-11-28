@@ -41,6 +41,7 @@ try {
   await dom.locator("#instalar-pwa:visible").waitFor();
   const normalizarIncremento = () => {
     document.getElementById("troca-loja-pdv")?.remove();
+    document.getElementById("titulo-pedidos-online-pdv")?.closest("section").remove();
     document.getElementById("empresa")?.removeAttribute("aria-label");
     document.getElementById("convites-equipe-pdv")?.remove();
     const suspensos = document.getElementById("desligamentos-pdv");
@@ -63,7 +64,7 @@ try {
     document.getElementById("instalar-pwa").hidden = false;
   }, administracao);
   assert.deepEqual(atual, await dom.evaluate(estrutura));
-  console.log("PASS DOM operacional preservado fora dos novos controles de equipe e troca");
+  console.log("PASS DOM operacional preservado fora dos controles de equipe, troca e pedidos online");
   testes++;
   await dom.close();
 

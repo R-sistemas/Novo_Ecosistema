@@ -39,6 +39,14 @@ function redigir(pedido,empresa,atualizar) {
   dialogo.showModal();
 }
 
+export function ajustarPedido(pedido, fila) {
+  const editar = document.createElement("button");
+  editar.type = "button";
+  editar.textContent = "Ajustar comanda";
+  editar.onclick = () => fila.dispatchEvent(new CustomEvent("ajustar-comanda", { detail: pedido.comanda }));
+  return editar;
+}
+
 export function contatoPedido(pedido,empresa,atualizar) {
   const conteudo = document.createDocumentFragment();
   if (pedido.pode_avisar) {
