@@ -12,6 +12,7 @@ Estas regras se aplicam a todo o código deste projeto. O PLANO.md define o esco
 - Remova código morto, imports, dependências e caminhos obsoletos quando confirmar que não têm consumidores. Preserve o comportamento de quem já usa o fluxo e verifique as regressões relevantes.
 - Aplique autorização e isolamento por empresa no servidor e no banco. Valide entradas nas fronteiras e mantenha segredos fora do repositório e do navegador.
 - Faça mudanças pequenas e legíveis. Verifique o fluxo pela entrada que o usuário realmente usa e registre limitações de validação.
+- Preserve o layout aprovado da frente de caixa do PDV. A tela de Vendas ocupa a janela, com Pedidos online no topo e ações abreviadas no rodapé fixo. Concentre a legenda dos botões no Manual. As funções abrem em diálogos com rolagem interna. Em mudanças de interface, valide no Chrome a abertura e o fechamento dos painéis, o rodapé em telas estreitas e os atalhos de venda.
 ## REGRA INVIOLÁVEL — CONFINAMENTO DO PROJETO
 
 Todo artefato do ecossistema — código-fonte, configurações, documentação, migrations, assets, dados de trabalho e qualquer arquivo com valor para o produto — DEVE existir dentro de `C:\Users\RAFAEL_C\Desktop\Ecosistema`. Nenhum código pode ser escrito, nenhum worktree/branch/checkout pode ser criado e nenhum artefato pode ser produzido fora dessa pasta. Sem exceção.
