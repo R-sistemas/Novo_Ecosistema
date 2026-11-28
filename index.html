@@ -6,43 +6,40 @@
 <meta name="supabase-key" content="sb_publishable_s0oowaHaCZkMUZgNTo6upw_zljF76Na"><title>Caixa | R Sistemas</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="administracao.css">
-<link rel="stylesheet" href="frente-caixa.css">
+<link rel="stylesheet" href="frente-caixa.css"><link rel="stylesheet" href="pdv-layout.css">
 <link rel="manifest" href="pdv.webmanifest">
 <link rel="apple-touch-icon" href="icone-pwa-192.png">
 <meta name="theme-color" content="#175d2d">
 <script type="module" src="instalar-pwa.mjs"></script>
 <script type="module" src="pdv/interface/pagina.mjs"></script>
 </head>
-<body>
-<header><img src="logo.png" alt="R Sistemas"><div><strong id="nome-pdv-exibido">R Sistemas</strong><small>PDV · R Sistemas</small></div><span id="status"></span></header>
+<body class="pdv-pagina">
+<header class="pdv-marca"><img src="logo.png" alt="R Sistemas"><div><strong id="nome-pdv-exibido">R Sistemas</strong><small>PDV · R Sistemas</small></div><span id="status"></span></header>
 <main>
 <section class="intro"><p class="eyebrow">OPERAÇÃO DE BALCÃO</p><h1>Ponto de venda</h1></section>
 <button id="instalar-pwa" class="secondary" type="button" hidden>Instalar R Sistemas PDV</button>
 <form id="login" inert class="panel"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><label for="entrada">Área de acesso</label><select id="entrada"><option value="vendas">Vendas</option><option value="administracao">Administração</option></select><button>Entrar</button></form>
-<div id="operacao" hidden><label for="empresa">Estabelecimento</label><select id="empresa" aria-label="Escolher estabelecimento"></select>
-<button id="trocar-area" type="button">Trocar área</button>
-<div id="area-vendas" hidden>
-<section class="panel" aria-labelledby="titulo-pedidos-online-pdv"><h2 id="titulo-pedidos-online-pdv">Pedidos online</h2><p id="aviso-pedidos-online-pdv" role="status">Consultando pedidos…</p><ul id="lista-pedidos-online-pdv" aria-labelledby="titulo-pedidos-online-pdv" tabindex="0" hidden></ul></section>
-<div class="frente-topo"><div><strong>Frente de caixa</strong><small id="operador-frente"></small></div>
-<label for="terminal-pdv">Caixa autorizado<select id="terminal-pdv"></select></label></div>
+<div id="operacao" hidden><div class="pdv-escolha"><label>Estabelecimento<select id="empresa" aria-label="Escolher estabelecimento"></select></label><button id="trocar-area" type="button" class="secondary">Trocar área</button></div>
+<div id="area-vendas" class="pdv-superficie" hidden>
+<section class="panel pdv-pedidos" aria-labelledby="titulo-pedidos-online-pdv"><h2 id="titulo-pedidos-online-pdv">Pedidos online</h2><p id="aviso-pedidos-online-pdv" role="status">Consultando pedidos…</p><ul id="lista-pedidos-online-pdv" aria-labelledby="titulo-pedidos-online-pdv" tabindex="0" hidden></ul></section>
+<div class="frente-topo pdv-terminal"><small id="operador-frente"></small><label for="terminal-pdv">Caixa autorizado<select id="terminal-pdv"></select></label></div>
 <div class="frente-grade">
-<section class="panel frente-contexto"><h2>Identificação</h2>
+<section class="panel frente-contexto"><h2>Venda em andamento</h2><div class="pdv-identificacao">
 <label>Mesa <output id="mesa-frente">Balcão</output></label>
 <label>Cliente <output id="cliente-frente">Consumidor</output></label>
-<label>Comanda <output id="comanda-frente">—</output></label>
+<label>Comanda <output id="comanda-frente">—</output></label></div>
 <p id="status-ajuste-frente" role="status" hidden>Aguardando resolução de ajuste</p>
 <button id="abrir-comandas" type="button" class="secondary">F7 · Abrir comanda</button>
 <button id="abrir-cancelamentos-caixa" type="button" class="secondary">Cancelar comanda</button>
 <button id="salvar-adicionais" type="button" hidden>Enviar adicionais da comanda</button>
 <button id="voltar-balcao" type="button" class="secondary" hidden>Voltar ao balcão</button>
-<label for="search">Código ou produto</label><input id="search" type="search" placeholder="Ex.: café ou 101">
-<label for="quantidade-frente">Quantidade</label><input id="quantidade-frente" type="number" min="1" max="1000" value="1">
+<div class="pdv-busca"><label>Código ou produto<input id="search" type="search" placeholder="Ex.: café ou 101"></label>
+<label>Qtd.<input id="quantidade-frente" type="number" min="1" max="1000" value="1"></label></div>
 <button id="abrir-produtos" type="button" class="secondary">F9 · Produtos</button>
-<img class="frente-logo" src="logo.png" alt="R Sistemas">
 </section>
 <section class="panel frente-itens"><h2 id="titulo-venda-frente">Itens da venda</h2>
-<div class="frente-tabela"><table><thead><tr><th>Cód.</th><th>Descrição</th><th>Qtd.</th><th>Unitário</th><th>Total</th><th>Ação</th></tr></thead><tbody id="cart"></tbody></table></div>
-<p id="cart-vazio">Selecione um produto para começar.</p>
+<div id="conteudo-itens-pdv"><div class="frente-tabela"><table><thead><tr><th>Cód.</th><th>Descrição</th><th>Qtd.</th><th>Unitário</th><th>Total</th><th>Ação</th></tr></thead><tbody id="cart"></tbody></table></div>
+<p id="cart-vazio">Selecione um produto para começar.</p></div>
 </section>
 <section class="panel frente-pagamento"><h2>Recebimento</h2>
 <p class="frente-linha"><span>Subtotal</span><strong id="subtotal-frente"></strong></p>

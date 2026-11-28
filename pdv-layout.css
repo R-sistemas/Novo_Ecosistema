@@ -1,0 +1,70 @@
+.pdv-marca,
+.pdv-escolha,
+.pdv-terminal {
+  min-width: 0;
+}
+
+.pdv-escolha label,
+.pdv-terminal label {
+  margin: 0;
+}
+
+.pdv-superficie .frente-grade {
+  align-items: stretch;
+  margin-top: 10px;
+}
+
+.pdv-superficie .frente-atalhos {
+  margin-bottom: 10px;
+}
+
+.pdv-superficie .pdv-pedidos {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  border-left: 4px solid #8ca693;
+}
+
+.pdv-pedidos:has(ul:not([hidden])) {
+  border-left-color: #197737;
+}
+
+.pdv-pedidos h2,
+.pdv-pedidos p {
+  margin: 0;
+}
+
+.pdv-pedidos ul {
+  grid-column: 1 / -1;
+  margin-block: 0;
+}
+
+.pdv-resumo-itens {
+  min-width: 0;
+  margin: 0;
+}
+
+.pdv-resumo-itens h2 {
+  margin: 0;
+}
+
+.pdv-identificacao {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pdv-identificacao output {
+  min-width: 0;
+}
+
+.pdv-busca {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(64px, 0.35fr);
+  gap: 8px;
+}
+
+.pdv-busca label {
+  margin: 0;
+}
