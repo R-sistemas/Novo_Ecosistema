@@ -93,11 +93,11 @@ try {
       await route.fulfill({ json });
     });
     await page.goto(base + "/index.html");
-    await page.locator("#login").waitFor();
+    await page.getByRole("heading", { name: "Frente Caixa", exact: true }).waitFor();
     await page.waitForFunction(() => !document.getElementById("login").inert);
     await page.locator("#email").fill("teste@example.com");
     await page.locator("#password").fill("senha-teste");
-    await page.locator("#entrada").selectOption(area);
+    await page.locator("#entrada").selectOption({ label: area === "vendas" ? "Frente Caixa" : "Administração" });
     await page.locator("#login button").click();
     await page.locator("#area-" + area).waitFor();
     if (caso === "em_debito" || caso === "bloqueada_total") {
