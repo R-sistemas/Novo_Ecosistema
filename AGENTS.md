@@ -59,3 +59,16 @@ Critério de aceite: após conectar, um push na `main` deve gerar deployment aut
 **Decisão do proprietário (economia — sem Vercel Pro por ora):** o projeto `remo` NÃO será conectado ao Git. A Vercel Hobby não conecta repositório privado de organização, e o responsável optou por não pagar Pro neste momento. Portanto: **todo merge na `main` que altere arquivos consumidos pelo projeto REMO exige deploy manual do Codex via `vercel --prod` no diretório do projeto REMO, dentro da mesma janela de deploy** — sem exceção e sem depender de lembrete do auditor. O auditor deve verificar, em toda janela de deploy, se houve mudança na REMO e se o deploy manual foi executado e reportado. Esta regra permanece até que o responsável autorize explicitamente o upgrade para Vercel Pro.
 
 Os projetos novo-ecossistema e r-sistemas-central compartilham o repositório Novo_Ecosistema no Vercel, com produção na branch main. A Central usa o diretório central/.
+
+## Diretriz permanente — fase pré-lançamento (dados fictícios)
+
+**Vigência:** até o proprietário declarar o lançamento comercial. A partir do lançamento, esta diretriz cessa automaticamente e proteção de dados passa a valer integralmente. **Observância obrigatória** para a IA executora e para a IA auditora — ambas devem aplicá-la em análises, pareceres e aprovações.
+
+Na fase atual, **todas as empresas cadastradas são fictícias** e os registros operacionais são **dados de teste, descartáveis por decisão do proprietário**.
+
+Regras práticas derivadas:
+
+- **Não bloquear** descontinuação, remoção ou substituição de integrações e caminhos legados alegando risco a dados fictícios. Se o registro for descartável, ele não é argumento de preservação.
+- **Segurança técnica continua obrigatória**: isolamento por empresa, autenticação, segredos fora do repositório, idempotência e transações seguem valendo — a diretriz dispensa proteção de *dados*, não de *código*.
+- **Proteção de dados não comerciais não prevalece sobre decisão arquitetural**: quando houver conflito entre preservar um registro fictício e executar uma mudança estrutural correta, a mudança estrutural vence.
+- Registros reais futuros (pós-lançamento) não se enquadram nesta diretriz — qualquer tratamento deles exige regra própria.
