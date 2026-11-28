@@ -24,7 +24,7 @@ Novas integrações serão adicionadas conforme a demanda das lojas e os meios o
 
 ## Interfaces e instalação
 
-O acesso ao PDV oferece **Frente Caixa** e **Administração** legada. A escolha da tela não concede permissões. O servidor valida o perfil e o vínculo com o estabelecimento. Na Administração, o gestor mantém o catálogo, configura o nome exibido no PDV e cadastra caixas identificáveis, como Caixa 01 e Caixa 02, com os operadores autorizados. Na Frente Caixa, o operador entra com a própria conta e abre um caixa autorizado. Cada turno registra o identificador do caixa e do operador. O operador de vendas tem acesso às ações de caixa e venda permitidas pelo seu perfil.
+O acesso ao PDV abre a **Frente Caixa**. O servidor valida o perfil e o vínculo com o estabelecimento. No **Painel da Loja**, o gestor mantém o catálogo, configura o nome exibido no PDV, cadastra caixas com os operadores autorizados e decide sobre cancelamentos em Pedidos. Na Frente Caixa, o operador entra com a própria conta e abre um caixa autorizado. Cada turno registra o identificador do caixa e do operador. O operador de vendas tem acesso às ações de caixa e venda permitidas pelo seu perfil.
 
 No PDV, **F3** abre as formas de pagamento. **1** seleciona Dinheiro e leva ao valor recebido. **3** seleciona Cartão na maquininha e leva à finalização por **F4** ou **Enter**. **2** inicia o Pix automático e abre o QR Code em uma janela central com o tempo restante e o copia e cola. Após a confirmação do provedor, o caixa registra a venda e o movimento uma única vez e exibe a confirmação, que pode ser fechada por **OK** ou **Enter**. O servidor preenche o e-mail técnico da integração no PDV e no cardápio.
 

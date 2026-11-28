@@ -104,7 +104,7 @@ export function configurarPagamento(ctx) {
   for (const opcao of opcoesPagamento) opcao.onclick = () => selecionarPagamento(opcao);
   document.addEventListener("keydown", (evento) => {
     if (
-      ctx.area() !== "vendas" ||
+      el("area-vendas").hidden ||
       el("operacao").hidden ||
       document.querySelector("dialog[open]:not(#dialogo-pagamento)") ||
       ctx.ocupado() ||

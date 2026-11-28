@@ -23,8 +23,7 @@ export function configurarSessao(ctx) {
     const [empresas, vinculos] = await carregarVinculosPdv();
     ctx.setEmpresasGerenciadas(new Set(vinculos.filter(v => v.papel === "gestor").map(v => v.empresa_id)));
     revisoes = new Map(vinculos.map(v => [v.empresa_id,v.vinculo_id]));
-    const elegiveis = ctx.area() === "administracao" ? empresas.filter(e => ctx.empresasGerenciadas().has(e.id)) : empresas;
-    return elegiveis.map(loja => ({...loja, revisao:revisoes.get(loja.id)}));
+    return empresas.map(loja => ({...loja, revisao:revisoes.get(loja.id)}));
   }
 
   async function abrir(empresa) {
@@ -41,14 +40,11 @@ export function configurarSessao(ctx) {
     ativa = empresa;
     jaAbriu = true;
     revisaoAtiva = revisoes.get(empresa);
-    el("area-vendas").hidden = ctx.area() !== "vendas";
-    el("area-administracao").hidden = ctx.area() !== "administracao";
-    if (ctx.area() === "vendas") {
-      void carregarCozinha();
-      void carregarComandas();
-      void carregarAjustesCaixa();
-      void carregarAcertos();
-    }
+    el("area-vendas").hidden = false;
+    void carregarCozinha();
+    void carregarComandas();
+    void carregarAjustesCaixa();
+    void carregarAcertos();
     return "Estabelecimento carregado.";
   }
 
@@ -59,12 +55,11 @@ export function configurarSessao(ctx) {
       try { ctx.setUsuario(await entrar(email, el("password").value)); }
       finally { el("password").value = ""; }
       el("operador-frente").textContent = "Operador · " + email;
-      ctx.setArea(el("entrada").value);
       const lojas = await vinculos();
       const solicitada = new URLSearchParams(location.search).get("empresa_id");
       const inicial = lojaInicial(lojas, solicitada);
       preencherSeletorLojas(seletor, lojas);
-      if (!lojas.length) return "Seu usuário ainda não tem acesso a um estabelecimento nesta área.";
+      if (!lojas.length) return "Seu usuário ainda não tem acesso a um estabelecimento.";
       el("login").hidden = true;
       el("operacao").hidden = false;
       return inicial ? abrir(inicial) : "Escolha um estabelecimento para entrar.";
@@ -133,7 +128,7 @@ export function configurarSessao(ctx) {
       preencherSeletorLojas(seletor, lojas);
       limparLojaPdv(ctx);
       el("notice").textContent = lojas.length ? "Acesso à loja encerrado. Escolha outro estabelecimento."
-        : "Seu usuário ainda não tem acesso a um estabelecimento nesta área.";
+        : "Seu usuário ainda não tem acesso a um estabelecimento.";
     }
   });
 }

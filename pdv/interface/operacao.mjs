@@ -1,26 +1,18 @@
-import { modalAdminAtivo } from "../../administracao.mjs";
-
 export function configurarOperacao({ el }) {
   let ocupado = false;
-  async function operar(acao, fecharModal = false) {
+  async function operar(acao) {
     if (ocupado) return;
     ocupado = true;
-    const admin = modalAdminAtivo();
-    el("operacao").inert = true;
-    if (admin) {
-      admin.modal.inert = true;
-      admin.status.textContent = "Aguarde…";
-    }
+    const operacao = el("operacao");
+    const aviso = el("notice");
+    operacao.inert = true;
     try {
-      const mensagem = await acao();
-      if (admin && fecharModal) admin.modal.close();
-      (admin && !fecharModal ? admin.status : el("notice")).textContent = mensagem;
+      aviso.textContent = await acao();
     } catch (erro) {
-      (admin?.status ?? el("notice")).textContent = erro.message;
+      aviso.textContent = erro.message;
     } finally {
       ocupado = false;
-      el("operacao").inert = false;
-      if (admin) admin.modal.inert = false;
+      operacao.inert = false;
     }
   }
   return { operar, ocupado: () => ocupado };

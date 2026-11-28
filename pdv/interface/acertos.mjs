@@ -6,7 +6,7 @@ export function configurarAcertos(ctx) {
   const { el, botao, reais, operar, atualizar, carregarCozinha, estado } = ctx;
   let acertoSelecionado;
   async function carregarAcertos() {
-    if (ctx.area() !== "vendas" || el("operacao").hidden) return;
+    if (el("operacao").hidden) return;
     const empresa = el("empresa").value;
     if (!empresa || el("area-vendas").hidden) return;
     const vigente = vigiaDaLoja(el("empresa"));

@@ -111,12 +111,6 @@ html:has(.pdv-pagina #area-vendas:not([hidden])) {
   min-height: 32px;
 }
 
-.pdv-pagina:has(#area-vendas:not([hidden])) #trocar-area {
-  font-size: .82rem;
-  padding: 5px 8px;
-  min-height: 32px;
-}
-
 .pdv-pagina:has(#area-vendas:not([hidden])) #licenca-pdv {
   grid-area: licenca;
   margin: 4px 10px 0;
