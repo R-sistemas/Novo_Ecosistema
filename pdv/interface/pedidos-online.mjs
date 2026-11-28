@@ -13,18 +13,22 @@ function atualizarAviso(texto) {
 export function mostrarPedidosOnline(pedidos) {
   if (!lista) return;
   const unicos = new Map(pedidos.filter(pedido => !pedido.adicional).map(pedido => [pedido.id, pedido]));
-  const linhas = Array.from(unicos.values(), pedido => [
-    pedido.comanda ? `Comanda ${pedido.comanda}` : "",
-    pedido.cliente,
-    pedido.pagamento_entrega ? "Entrega" : pedido.mesa ? `Mesa ${pedido.mesa}` : "Retirada",
-    estadosEntrega[pedido.estado_remo] ?? etapas[pedido.estado],
-    Number.isFinite(pedido.total_centavos) ? moeda.format(pedido.total_centavos / 100) : "",
-  ].filter(Boolean).join(" · "));
+  const linhas = Array.from(unicos.values(), pedido => ({
+    estado: pedido.estado,
+    texto: [
+      pedido.comanda ? `Comanda ${pedido.comanda}` : "",
+      pedido.cliente,
+      pedido.pagamento_entrega ? "Entrega" : pedido.mesa ? `Mesa ${pedido.mesa}` : "Retirada",
+      estadosEntrega[pedido.estado_remo] ?? etapas[pedido.estado],
+      Number.isFinite(pedido.total_centavos) ? moeda.format(pedido.total_centavos / 100) : "",
+    ].filter(Boolean).join(" · "),
+  }));
   const atual = JSON.stringify(linhas);
   if (atual !== ultimaLista) {
     ultimaLista = atual;
-    lista.replaceChildren(...linhas.map(texto => {
+    lista.replaceChildren(...linhas.map(({ texto, estado }) => {
       const item = document.createElement("li");
+      item.dataset.estado = estado;
       item.textContent = texto;
       return item;
     }));

@@ -37,7 +37,7 @@ export function configurarRenderizacao(ctx) {
     el("comanda-frente").textContent = ctx.comandaAberta()?.comanda ?? "—";
     const pixAtivo = pixFrente.atual();
     el("retomar-pix-frente").hidden = !sessao || (!ctx.ambientePixFrente() && !pixAtivo);
-    el("retomar-pix-frente").textContent = pixAtivo ? "Ver QR Code em aberto" : "Retomar Pix em aberto";
+    el("retomar-pix-frente").textContent = pixAtivo ? "Ver QR Pix" : "Retomar Pix";
     const outroPix = ctx.comandaAberta()?.pix_presencial_pendente && !pixAtivo;
     el("status-ajuste-frente").hidden = !ctx.comandaAberta()?.ajuste_pendente && !outroPix;
     el("status-ajuste-frente").textContent = outroPix
@@ -117,8 +117,8 @@ export function configurarRenderizacao(ctx) {
     el("salvar-adicionais").hidden = !ctx.comandaAberta() || !carrinho.size;
     el("salvar-adicionais").disabled = !estado.sessao || Boolean(ajustePendente || pixAtivo);
     el("salvar-adicionais").textContent = ctx.adicionalPendente()
-      ? "Tentar envio dos adicionais novamente"
-      : "Enviar adicionais da comanda";
+      ? "Reenviar adicionais"
+      : "Adicionais";
     atualizarTotalFrente();
     const ultimo = estado.fechamentos.at(-1);
     el("closing").textContent = ultimo

@@ -8,8 +8,8 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve(process.argv[2] || ".");
-const original = execFileSync("git", ["show", "add4849:index.html"], { encoding: "utf8" });
-const administracao = execFileSync("git", ["show", "add4849:pdv/partes/administracao.html"], { encoding: "utf8" });
+const original = execFileSync("git", ["show", "d950113:index.html"], { encoding: "utf8" });
+const administracao = execFileSync("git", ["show", "d950113:pdv/partes/administracao.html"], { encoding: "utf8" });
 const mime = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 const server = http.createServer(async (req, res) => {
   try {
@@ -24,11 +24,18 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const base = "http://127.0.0.1:" + server.address().port;
 const browser = await chromium.launch({ headless: true, channel: "chrome" });
 const estrutura = () => {
-  const serializar = node => node.nodeType === Node.TEXT_NODE ?
-    node.textContent.trim() || null : node.nodeType === Node.ELEMENT_NODE ?
-      [node.localName, [...node.attributes].map(a => [a.name, a.value]).sort(),
-        [...node.childNodes].map(serializar).filter(Boolean)] : null;
-  return serializar(document.body);
+  const controles = {};
+  for (const el of document.querySelectorAll("[id], [data-meio-pdv]")) {
+    const chave = el.id || "pagamento:" + el.dataset.meioPdv;
+    if (chave in controles) throw new Error("Controle duplicado: " + chave);
+    const atributos = ["type", "name", "min", "max", "step", "required", "readonly", "disabled"];
+    controles[chave] = [
+      el.tagName,
+      ...atributos.map(atributo => el.getAttribute(atributo)),
+      el.getAttribute("type") === "button" ? null : el.form?.id ?? null,
+    ];
+  }
+  return controles;
 };
 let testes = 0;
 try {
@@ -39,21 +46,6 @@ try {
   await dom.goto(base + "/");
   await dom.waitForFunction(() => window.pdvCarregado && !document.getElementById("login").inert);
   await dom.locator("#instalar-pwa:visible").waitFor();
-  const normalizarIncremento = () => {
-    document.getElementById("troca-loja-pdv")?.remove();
-    document.getElementById("titulo-pedidos-online-pdv")?.closest("section").remove();
-    document.getElementById("empresa")?.removeAttribute("aria-label");
-    document.getElementById("convites-equipe-pdv")?.remove();
-    const suspensos = document.getElementById("desligamentos-pdv");
-    suspensos?.nextElementSibling?.remove();
-    suspensos?.remove();
-    const senha = document.getElementById("novo-operador-senha");
-    if (senha?.parentElement.tagName === "LABEL") {
-      senha.parentElement.htmlFor = senha.id;
-      senha.parentElement.after(senha);
-    }
-  };
-  await dom.evaluate(normalizarIncremento);
   const atual = await dom.evaluate(estrutura);
   await dom.setContent(original.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ""));
   await dom.evaluate(html => {
@@ -63,8 +55,9 @@ try {
     document.getElementById("login").inert = false;
     document.getElementById("instalar-pwa").hidden = false;
   }, administracao);
-  assert.deepEqual(atual, await dom.evaluate(estrutura));
-  console.log("PASS DOM operacional preservado fora dos controles de equipe, troca e pedidos online");
+  const antes = await dom.evaluate(estrutura);
+  for (const [id, controle] of Object.entries(antes)) assert.deepEqual(atual[id], controle, id);
+  console.log("PASS controles e contratos de formulário preservados após redistribuição do DOM");
   testes++;
   await dom.close();
 
@@ -111,16 +104,20 @@ try {
       const aviso = page.locator("#licenca-pdv");
       await aviso.waitFor();
       assert.match(await aviso.textContent(), caso === "em_debito" ? /Mensalidade em débito/ : /Operação suspensa/);
+      await page.locator('[data-pdv-abrir="pdv-painel-caixa"]').click();
       assert.equal(await page.getByRole("button", { name: "Abrir caixa", exact: true }).count(), caso === "em_debito" ? 1 : 0);
+      await page.keyboard.press("Escape");
       if (process.env.CENTRAL_1B_CAPTURAS) {
         await page.screenshot({ path: path.join(process.env.CENTRAL_1B_CAPTURAS, "pdv-" + caso + "-desktop.png") });
         await page.setViewportSize({ width: 390, height: 844 });
         await page.screenshot({ path: path.join(process.env.CENTRAL_1B_CAPTURAS, "pdv-" + caso + "-mobile.png") });
       }
     } else if (area === "vendas") {
+      await page.locator('[data-pdv-abrir="pdv-painel-caixa"]').click();
       await page.locator("#amount").fill("10");
       await page.getByRole("button", { name: "Abrir caixa", exact: true }).click();
       await page.locator("#status").filter({ hasText: "Caixa aberto" }).waitFor();
+      await page.locator("#pdv-painel-caixa [data-pdv-fechar]").click();
       await page.locator("#abrir-produtos").click();
       await page.locator("#products button").filter({ hasText: "Produto teste" }).click();
       await page.locator("#cart").filter({ hasText: "Produto teste" }).waitFor();

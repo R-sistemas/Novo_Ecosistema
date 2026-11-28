@@ -1,12 +1,11 @@
-function encaixarConteudo(dialogo) {
-  const conteudo = document.getElementById(dialogo.dataset.pdvConteudo);
+function encaixarConteudo(destino) {
+  const dialogo = destino.closest("dialog");
+  const conteudo = document.getElementById(destino.dataset.pdvConteudo);
   const origem = conteudo.parentNode;
   const proximo = conteudo.nextSibling;
-  const destino = dialogo.querySelector("[data-pdv-encaixe]");
   new MutationObserver(() => {
     if (dialogo.open) {
       destino.append(conteudo);
-      if (dialogo.id === "pdv-painel-operacoes") conteudo.querySelector("button").focus();
     } else {
       origem.insertBefore(conteudo, proximo);
     }
@@ -15,6 +14,16 @@ function encaixarConteudo(dialogo) {
 
 export function configurarPaineisPdv() {
   const notice = document.getElementById("notice");
+  const vendas = document.getElementById("area-vendas");
+  const instalar = document.getElementById("instalar-pwa");
+  const origem = instalar.parentNode;
+  const proximo = instalar.nextSibling;
+  const acoesManual = document.getElementById("pdv-manual-instalar");
+  new MutationObserver(() => {
+    if (vendas.hidden) origem.insertBefore(instalar, proximo);
+    else acoesManual.append(instalar);
+  }).observe(vendas, { attributes: true, attributeFilter: ["hidden"] });
+
   for (const botao of document.querySelectorAll("[data-pdv-abrir]")) {
     const painel = document.getElementById(botao.dataset.pdvAbrir);
     botao.addEventListener("click", () => {
@@ -24,7 +33,7 @@ export function configurarPaineisPdv() {
   for (const botao of document.querySelectorAll("[data-pdv-fechar]")) {
     botao.addEventListener("click", () => botao.closest("dialog").close());
   }
-  for (const painel of document.querySelectorAll("dialog[data-pdv-conteudo]")) encaixarConteudo(painel);
+  for (const destino of document.querySelectorAll("dialog [data-pdv-conteudo]")) encaixarConteudo(destino);
 
   const retornos = document.querySelectorAll("[data-pdv-retorno]");
   new MutationObserver(() => {

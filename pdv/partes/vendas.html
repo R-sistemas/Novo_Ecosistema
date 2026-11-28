@@ -1,62 +1,71 @@
 <dialog id="pdv-painel-caixa" class="frente-comandas cash" aria-labelledby="pdv-titulo-caixa">
-  <h2 id="pdv-titulo-caixa">Movimentação de caixa</h2>
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-caixa">Movimentação de caixa</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
   <p id="balance"></p>
   <form id="cash">
     <label for="amount" id="amount-label"></label><input id="amount" type="number" min="0" step="0.01" required>
     <div id="cash-actions"></div>
   </form>
   <p id="closing"></p><p data-pdv-retorno role="status"></p>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
 </dialog>
 <dialog id="pdv-painel-historico" class="frente-comandas" aria-labelledby="pdv-titulo-historico">
-  <h2 id="pdv-titulo-historico">Histórico do caixa</h2>
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-historico">Histórico do caixa</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
   <ol id="history"></ol>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
 </dialog>
 <dialog id="pdv-painel-recebimentos" class="frente-comandas" aria-labelledby="pdv-titulo-recebimentos">
-  <h2 id="pdv-titulo-recebimentos">Pagamentos online da loja</h2>
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-recebimentos">Pagamentos online da loja</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
   <label for="data-online">Data dos pagamentos</label><input id="data-online" type="date">
   <p id="resumo-online" role="status"></p><ol id="recebimentos-online"></ol>
   <button id="atualizar-online" type="button" class="secondary">Atualizar pagamentos</button>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
 </dialog>
 <dialog id="pdv-painel-acertos" class="frente-comandas" aria-labelledby="pdv-titulo-acertos">
-  <h2 id="pdv-titulo-acertos">Acertos de entregas pendentes</h2>
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-acertos">Acertos de entregas pendentes</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
   <p>Confira com o entregador o dinheiro ou o comprovante e a devolução da maquininha. A entrega pode ser concluída antes de abrir o caixa.</p>
   <p id="aviso-acertos" role="status"></p><div id="acertos-pendentes" aria-live="polite"></div>
   <button id="atualizar-acertos" type="button" class="secondary">Atualizar acertos</button>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
 </dialog>
 <dialog id="pdv-painel-ajustes" class="frente-comandas" aria-labelledby="titulo-ajustes-caixa">
-  <h2 id="titulo-ajustes-caixa">Ajustes de pedidos</h2>
+  <div class="pdv-cabecalho-painel"><h2 id="titulo-ajustes-caixa">Ajustes de pedidos</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
   <p class="pdv-sem-ajustes">Nenhum ajuste pendente.</p>
   <section id="ajustes-caixa" hidden aria-labelledby="titulo-ajustes-caixa"><div id="lista-ajustes-caixa"></div></section>
   <p data-pdv-retorno role="status"></p>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
 </dialog>
 <dialog id="pdv-painel-cozinha" class="frente-comandas" aria-labelledby="pdv-titulo-cozinha">
-  <h2 id="pdv-titulo-cozinha">Cozinha</h2>
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-cozinha">Cozinha</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
   <label for="meio-pedido-cozinha">Meio de recebimento do pedido no caixa</label>
   <select id="meio-pedido-cozinha"><option>Dinheiro</option><option>Pix</option><option>Cartão</option></select>
   <button id="atualizar-cozinha" type="button">Atualizar pedidos</button>
   <p id="aviso-cozinha" role="status"></p><div id="fila-cozinha"></div>
   <p data-pdv-retorno role="status"></p>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
 </dialog>
-<dialog id="pdv-painel-itens" class="frente-comandas" aria-labelledby="pdv-titulo-itens" data-pdv-conteudo="conteudo-itens-pdv">
-  <h2 id="pdv-titulo-itens">Todos os itens da venda</h2>
-  <div data-pdv-encaixe></div>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+<dialog id="pdv-painel-itens" class="frente-comandas" aria-labelledby="pdv-titulo-itens">
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-itens">Todos os itens da venda</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
+  <div data-pdv-conteudo="conteudo-itens-pdv"></div>
 </dialog>
-<dialog id="pdv-painel-fila" class="frente-comandas" aria-labelledby="pdv-titulo-fila" data-pdv-conteudo="conteudo-pedidos-online">
-  <h2 id="pdv-titulo-fila">Pedidos online</h2>
-  <div data-pdv-encaixe></div>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+<dialog id="pdv-painel-fila" class="frente-comandas" aria-labelledby="pdv-titulo-fila">
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-fila">Pedidos online</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
+  <div data-pdv-conteudo="conteudo-pedidos-online"></div>
 </dialog>
-<dialog id="pdv-painel-operacoes" class="frente-comandas" aria-labelledby="pdv-titulo-operacoes" data-pdv-conteudo="pdv-operacoes">
-  <h2 id="pdv-titulo-operacoes">Funções do caixa</h2>
-  <div data-pdv-encaixe></div>
-  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+<dialog id="pdv-painel-manual" class="frente-comandas" aria-labelledby="pdv-titulo-manual">
+  <div class="pdv-cabecalho-painel"><h2 id="pdv-titulo-manual">Manual do PDV</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
+  <dl class="pdv-manual-lista">
+    <dt>F3 Pagar</dt><dd>Abre o recebimento. Use 1 para dinheiro, 2 para Pix ou 3 para cartão. Use F4 ou Enter para finalizar quando a venda estiver pronta.</dd>
+    <dt>F6 Desconto</dt><dd>Abre o campo de desconto da venda quando seu perfil permite.</dd>
+    <dt>F7 Comandas</dt><dd>Busca e abre uma comanda pelo número ou pela mesa.</dd>
+    <dt>F9 Produtos</dt><dd>Abre a busca por nome, código ou categoria. O campo Código ou produto também aceita Enter para adicionar pelo código.</dd>
+    <dt>Itens</dt><dd>Abre a lista completa da venda ou comanda, com as ações disponíveis para cada item.</dd>
+    <dt>Fila</dt><dd>Mostra todos os pedidos online em acompanhamento. A faixa no topo mostra os mais recentes.</dd>
+    <dt>Caixa</dt><dd>Abre ou fecha o caixa e registra suprimento e sangria.</dd>
+    <dt>Histórico</dt><dd>Consulta as movimentações recentes do caixa.</dd>
+    <dt>Pg. online</dt><dd>Consulta os pagamentos online confirmados por data.</dd>
+    <dt>Acertos</dt><dd>Confere o recebimento das entregas. O número indica os acertos pendentes.</dd>
+    <dt>Ajustes</dt><dd>Abre as solicitações de ajuste de pedidos para resolução.</dd>
+    <dt>Cozinha</dt><dd>Consulta pedidos em preparo, atualiza etapas e abre o controle de som.</dd>
+    <dt>Cancelar</dt><dd>Busca comandas elegíveis e abre o fluxo de cancelamento.</dd>
+    <dt>Balcão, Adicionais e Reenviar adicionais</dt><dd>Aparecem conforme a comanda. Balcão retorna à venda de balcão. Adicionais envia os itens incluídos. Reenviar adicionais repete um envio pendente.</dd>
+    <dt>Retomar Pix e Ver QR Pix</dt><dd>Reabrem a cobrança Pix da venda para consultar o pagamento ou mostrar o QR Code.</dd>
+  </dl>
+  <p>Pressione Esc ou use Voltar para fechar um painel.</p>
+  <div id="pdv-manual-instalar"></div>
 </dialog>
 <dialog id="dialogo-acerto" class="frente-comandas" aria-labelledby="titulo-acerto">
 <h2 id="titulo-acerto">Conferir recebimento da entrega</h2>

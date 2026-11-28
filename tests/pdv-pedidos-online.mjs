@@ -76,10 +76,12 @@ try {
   const aviso = page.locator("#aviso-pedidos-online-pdv");
   const linhas = page.locator("#lista-pedidos-online-pdv li");
   await aviso.filter({ hasText: "Nenhum pedido online" }).waitFor();
-  assert.ok(await page.locator("#area-vendas > section").first().getByRole("heading", { name: "Pedidos online" }).isVisible());
+  assert.ok(await page.locator(".pdv-superficie > section").first().getByRole("heading", { name: "Pedidos online" }).isVisible());
+  await page.locator('[data-pdv-abrir="pdv-painel-caixa"]').click();
   await page.locator("#amount").fill("10");
   await page.getByRole("button", { name: "Abrir caixa", exact: true }).click();
   await page.locator("#status").filter({ hasText: "Caixa aberto" }).waitFor();
+  await page.locator("#pdv-painel-caixa [data-pdv-fechar]").click();
   await page.locator("#abrir-produtos").click();
   await page.locator("#products button").filter({ hasText: "Produto teste" }).click();
   const carrinho = page.locator("#cart");

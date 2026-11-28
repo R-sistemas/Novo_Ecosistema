@@ -21,10 +21,10 @@
 <form id="login" inert class="panel"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" required><label for="entrada">Área de acesso</label><select id="entrada"><option value="vendas">Vendas</option><option value="administracao">Administração</option></select><button>Entrar</button></form>
 <div id="operacao" hidden><div class="pdv-escolha"><label>Estabelecimento<select id="empresa" aria-label="Escolher estabelecimento"></select></label><button id="trocar-area" type="button" class="secondary">Trocar área</button></div>
 <div id="area-vendas" hidden>
-<div class="frente-topo pdv-terminal"><small id="operador-frente"></small><label for="terminal-pdv">Caixa autorizado<select id="terminal-pdv"></select></label></div>
+<div class="pdv-terminal"><small id="operador-frente"></small><label for="terminal-pdv">Caixa autorizado<select id="terminal-pdv"></select></label></div>
 <div class="pdv-superficie">
 <section class="panel pdv-pedidos" aria-labelledby="titulo-pedidos-online-pdv">
-  <h2 id="titulo-pedidos-online-pdv">Pedidos online</h2><button type="button" class="secondary" data-pdv-abrir="pdv-painel-fila">Ver fila</button>
+  <h2 id="titulo-pedidos-online-pdv">Pedidos online</h2>
   <div id="conteudo-pedidos-online"><p id="aviso-pedidos-online-pdv" role="status">Consultando pedidos…</p><ul id="lista-pedidos-online-pdv" aria-labelledby="titulo-pedidos-online-pdv" hidden></ul></div>
 </section>
 <div class="frente-grade">
@@ -35,31 +35,22 @@
 <p id="status-ajuste-frente" role="status" hidden>Aguardando resolução de ajuste</p>
 <div class="pdv-busca"><label>Código ou produto<input id="search" type="search" placeholder="Ex.: café ou 101"></label>
 <label>Qtd.<input id="quantidade-frente" type="number" min="1" max="1000" value="1"></label></div>
-<div class="pdv-acoes-venda">
-<button id="abrir-produtos" type="button" class="secondary">F9 · Produtos</button>
-<button id="abrir-comandas" type="button" class="secondary">F7 · Comandas</button>
-<button id="abrir-cancelamentos-caixa" type="button" class="secondary">Cancelar comanda</button>
-<button id="voltar-balcao" type="button" class="secondary" hidden>Voltar ao balcão</button>
-<button id="salvar-adicionais" type="button" hidden>Enviar adicionais da comanda</button>
-</div>
 </section>
-<section class="panel frente-itens"><div class="pdv-titulo-itens"><h2 id="titulo-venda-frente">Itens da venda</h2><button type="button" class="secondary" data-pdv-abrir="pdv-painel-itens">Ver todos</button></div>
+<section class="panel frente-itens"><h2 id="titulo-venda-frente">Itens da venda</h2>
 <div id="conteudo-itens-pdv"><div class="frente-tabela"><table><thead><tr><th>Cód.</th><th>Descrição</th><th>Qtd.</th><th>Unitário</th><th>Total</th><th>Ação</th></tr></thead><tbody id="cart"></tbody></table></div>
 <p id="cart-vazio">Selecione um produto para começar.</p></div>
 </section>
 <section class="panel frente-pagamento" aria-label="Recebimento">
 <div id="resumo-venda-pdv"><p class="frente-linha"><span>Subtotal</span><strong id="subtotal-frente"></strong></p>
 <p class="total"><span>Total</span><strong id="total"></strong></p>
-<button id="retomar-pix-frente" type="button" class="secondary" hidden>Retomar Pix em aberto</button></div>
-<div class="pdv-acoes-recebimento">
-<button id="abrir-pagamento-pdv" type="button">F3 · Forma de pagamento</button>
-<button id="abrir-desconto-frente" type="button" class="secondary">F6 · Desconto</button>
 </div>
-<dialog id="dialogo-pagamento" class="frente-comandas" aria-labelledby="titulo-dialogo-pagamento" data-pdv-conteudo="resumo-venda-pdv">
-<h2 id="titulo-dialogo-pagamento">Recebimento</h2><div data-pdv-encaixe></div>
+<dialog id="dialogo-pagamento" class="frente-comandas" aria-labelledby="titulo-dialogo-pagamento">
+<div class="pdv-cabecalho-painel"><h2 id="titulo-dialogo-pagamento">Recebimento</h2><button type="button" class="secondary" data-pdv-fechar>Voltar</button></div>
+<div data-pdv-conteudo="resumo-venda-pdv"></div>
+<div data-pdv-conteudo="retomar-pix-frente"></div>
+<div id="desconto-frente" hidden><label for="valor-desconto">Desconto em reais · F6</label><input id="valor-desconto" type="number" min="0" step="0.01" inputmode="decimal"></div>
 <form id="sale">
 <div id="pagamento-pdv" hidden>
-<div id="desconto-frente" hidden><label for="valor-desconto">Desconto em reais · F6</label><input id="valor-desconto" type="number" min="0" step="0.01" inputmode="decimal"></div>
 <div class="products" role="group" aria-label="Recebimento registrado no caixa">
 <button type="button" data-meio-pdv="Dinheiro" aria-pressed="false">1 · Dinheiro</button>
 <button type="button" data-meio-pdv="Pix" aria-pressed="false">2 · Pix</button>
@@ -76,20 +67,29 @@
 <button id="finish">F4 ou Enter · Finalizar venda</button>
 </div>
 </form>
-<p data-pdv-retorno role="status"></p><button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+<p data-pdv-retorno role="status"></p>
 </dialog></section>
 </div>
-<nav id="pdv-operacoes" class="pdv-operacoes" aria-label="Funções do caixa">
-  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-caixa">Movimentação de caixa</button>
-  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-historico">Histórico do caixa</button>
-  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-recebimentos">Pagamentos online</button>
-  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-acertos">Acertos de entregas <strong id="numero-acertos"></strong></button>
-  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-ajustes">Ajustes de pedidos</button>
-  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-cozinha">Cozinha</button>
-</nav>
-<div class="frente-atalhos"><span>F3 Pagamento · F4 Finalizar · F6 Desconto · F7 Abrir pedido · F9 Produtos</span>
-<button type="button" class="secondary pdv-abrir-operacoes" data-pdv-abrir="pdv-painel-operacoes">Funções do caixa</button></div>
 </div>
+<nav id="pdv-operacoes" class="pdv-operacoes" aria-label="Ações do PDV">
+  <button id="abrir-pagamento-pdv" type="button">F3 Pagar</button>
+  <button id="abrir-desconto-frente" type="button" class="secondary">F6 Desconto</button>
+  <button id="abrir-comandas" type="button" class="secondary">F7 Comandas</button>
+  <button id="abrir-produtos" type="button" class="secondary">F9 Produtos</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-itens">Itens</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-fila">Fila</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-caixa">Caixa</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-historico">Histórico</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-recebimentos">Pg. online</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-acertos">Acertos <strong id="numero-acertos"></strong></button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-ajustes">Ajustes</button>
+  <button type="button" class="secondary" data-pdv-abrir="pdv-painel-cozinha">Cozinha</button>
+  <button id="abrir-cancelamentos-caixa" type="button" class="secondary">Cancelar</button>
+  <button id="voltar-balcao" type="button" class="secondary" hidden>Balcão</button>
+  <button id="salvar-adicionais" type="button" hidden>Adicionais</button>
+  <button id="retomar-pix-frente" type="button" class="secondary" hidden>Retomar Pix</button>
+  <button type="button" class="secondary pdv-manual" data-pdv-abrir="pdv-painel-manual">Manual</button>
+</nav>
 <template data-pdv-parcial="vendas"></template>
 <dialog id="dialogo-comandas" class="frente-comandas">
 <h2>Abrir pedido · Comandas a receber</h2>

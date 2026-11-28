@@ -65,7 +65,9 @@ try {
   await page.locator("#empresa").waitFor();
   assert.equal(await page.locator("#empresa").inputValue(),"");
   await page.locator("#empresa").selectOption("loja-a");
+  const abrirAjustes = aba => aba.locator('[data-pdv-abrir="pdv-painel-ajustes"]').click();
   const lista = page.locator("#lista-ajustes-caixa");
+  await abrirAjustes(page);
   await lista.getByText(/Comanda 41/).waitFor();
   await lista.getByRole("button",{name:"Resolver ajuste"}).click();
   await page.locator("#resolver-ajuste-caixa[open]").waitFor();
@@ -87,6 +89,8 @@ try {
   await troca.getByText("Senha inválida. Confira e tente novamente.").waitFor();
   await troca.getByLabel("Senha").fill("senha-fixture");
   await troca.getByRole("button",{name:"Confirmar troca"}).click();
+  await page.locator("#troca-loja-pdv").waitFor({state:"hidden"});
+  await abrirAjustes(page);
   await lista.getByText(/Comanda 42/).waitFor();
   const chegouA = page.waitForResponse(res => res.url().endsWith("/ajustes_pendentes_caixa") &&
     res.request().postDataJSON().p_empresa === "loja-a");
@@ -105,13 +109,14 @@ try {
   await lista.getByRole("button",{name:"Resolver ajuste"}).click();
   await page.locator("#nota-ajuste-caixa").fill("Confirmado com o cliente");
   await page.locator("#form-resolver-ajuste").evaluate(el => el.requestSubmit());
-  await page.getByText("Decisão registrada na comanda.").waitFor();
+  await page.locator("#pdv-painel-ajustes [data-pdv-retorno]").getByText("Decisão registrada na comanda.").waitFor();
   assert.deepEqual(decisoes.map(({p_empresa,p_id})=>[p_empresa,p_id]),[["loja-b","ajuste-b"]]);
   const abaA = await contexto.newPage();
   await abaA.goto("http://127.0.0.1:"+server.address().port+"/?empresa_id=loja-a");
   await abaA.locator("#email").fill("fixture@example.invalid");
   await abaA.locator("#password").fill("senha-fixture");
   await abaA.getByRole("button",{name:"Entrar"}).click();
+  await abrirAjustes(abaA);
   await abaA.locator("#lista-ajustes-caixa").getByText(/Comanda 41/).waitFor();
   acessoA = false;
   await abaA.getByText("Acesso à loja encerrado. Escolha outro estabelecimento.").waitFor();
