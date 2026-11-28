@@ -8,7 +8,6 @@ export function configurarPagamento(ctx) {
     estado,
     carrinho,
     meios,
-    dialogoPesagem,
     operar,
     total,
     desconto,
@@ -18,11 +17,20 @@ export function configurarPagamento(ctx) {
     reais,
     receberPedido,
   } = ctx;
+  const painel = el("dialogo-pagamento");
   function abrirPagamento(focar = true) {
     el("pagamento-pdv").hidden = false;
-    el("abrir-pagamento-pdv").hidden = true;
-    if (focar) (ctx.vendaPendente() ? el("finish") : opcoesPagamento[0]).focus();
+    if (!focar) return;
+    if (!painel.open) painel.showModal();
+    (ctx.vendaPendente() ? el("finish") : opcoesPagamento[0]).focus();
   }
+  function abrirDesconto() {
+    abrirPagamento();
+    el("valor-desconto").focus();
+  }
+  painel.addEventListener("close", () => {
+    if (!painel.open) el("pagamento-pdv").hidden = true;
+  });
   function selecionarPagamento(opcao) {
     if (opcao.disabled || ctx.vendaPendente() || pixFrente.atual()) return;
     ctx.setMeioSelecionado(opcao.dataset.meioPdv);
@@ -75,13 +83,14 @@ export function configurarPagamento(ctx) {
       opcao.classList.add("secondary");
     }
     el("pagamento-pdv").hidden = true;
-    el("abrir-pagamento-pdv").hidden = false;
+    if (painel.open) painel.close();
     el("orientacao-frente").textContent = "Selecione a forma de pagamento.";
     el("valor-desconto").value = "";
     el("valor-recebido-frente").value = "";
     el("detalhe-pagamento-frente").hidden = true;
   }
   el("abrir-pagamento-pdv").onclick = () => abrirPagamento();
+  el("abrir-desconto-frente").onclick = abrirDesconto;
   el("retomar-pix-frente").onclick = () => {
     if (pixFrente.atual()) {
       pixFrente.abrir();
@@ -97,12 +106,7 @@ export function configurarPagamento(ctx) {
     if (
       ctx.area() !== "vendas" ||
       el("operacao").hidden ||
-      el("dialogo-comandas").open ||
-      el("dialogo-produtos").open ||
-      el("resolver-ajuste-caixa").open ||
-      dialogoPesagem.open ||
-      el("dialogo-cancelamentos").open ||
-      pixFrente.aberta() ||
+      document.querySelector("dialog[open]:not(#dialogo-pagamento)") ||
       ctx.ocupado() ||
       evento.ctrlKey ||
       evento.altKey ||
@@ -119,18 +123,16 @@ export function configurarPagamento(ctx) {
     ) {
       evento.preventDefault();
       selecionarPagamento(opcoesPagamento[Number(evento.key) - 1]);
-    } else if (evento.key === "F4" && !el("pagamento-pdv").hidden) {
+    } else if (evento.key === "F4" && painel.open && !el("pagamento-pdv").hidden) {
       evento.preventDefault();
       if (!el("finish").disabled) el("sale").requestSubmit(el("finish"));
     } else if (evento.key === "F6" && !el("desconto-frente").hidden) {
       evento.preventDefault();
-      el("valor-desconto").focus();
-    } else if (evento.key === "F7") {
+      abrirDesconto();
+    } else if (evento.key === "F7" || evento.key === "F9") {
       evento.preventDefault();
-      el("abrir-comandas").click();
-    } else if (evento.key === "F9") {
-      evento.preventDefault();
-      el("abrir-produtos").click();
+      if (painel.open) painel.close();
+      el(evento.key === "F7" ? "abrir-comandas" : "abrir-produtos").click();
     }
   });
   el("sale").addEventListener("submit", (evento) => {

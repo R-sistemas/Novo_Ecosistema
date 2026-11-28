@@ -1,28 +1,175 @@
+html:has(.pdv-pagina #area-vendas:not([hidden])) {
+  overflow: clip;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) minmax(235px, 1fr) minmax(200px, 1fr) auto;
+  grid-template-areas:
+    "marca loja terminal instalar"
+    "licenca licenca licenca licenca"
+    "frente frente frente frente"
+    "retorno retorno retorno retorno";
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  block-size: 100dvh;
+  overflow: clip;
+  background: #edf3ee;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) :is(main, #operacao, #area-vendas) {
+  display: contents;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) .intro {
+  display: none;
+}
+
 .pdv-marca,
 .pdv-escolha,
 .pdv-terminal {
   min-width: 0;
 }
 
-.pdv-escolha label,
-.pdv-terminal label {
+.pdv-pagina:has(#area-vendas:not([hidden])) :is(.pdv-marca, .pdv-escolha, .pdv-terminal) {
+  padding: 6px 12px;
+  background: #fff;
+  color: #183629;
+  border-bottom: 1px solid #cbdacf;
+  border-radius: 0;
   margin: 0;
 }
 
-.pdv-superficie .frente-grade {
-  align-items: stretch;
-  margin-top: 10px;
+.pdv-pagina:has(#area-vendas:not([hidden])) .pdv-marca {
+  grid-area: marca;
+  gap: 7px;
 }
 
-.pdv-superficie .frente-atalhos {
-  margin-bottom: 10px;
+.pdv-marca div,
+.pdv-marca strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) .pdv-marca img {
+  width: 34px;
+  height: auto;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) .pdv-marca small {
+  display: none;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) #status {
+  background: #fff1d4;
+  color: #715014;
+  font-weight: 750;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden]) #terminal-pdv:disabled) #status {
+  background: #e1f2e5;
+  color: #235037;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) .pdv-escolha {
+  grid-area: loja;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+
+.pdv-terminal {
+  grid-area: terminal;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.pdv-terminal small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) :is(.pdv-escolha, .pdv-terminal) label {
+  display: block;
+  margin: 0;
+  width: auto;
+  font-size: .8rem;
+  line-height: 1.2;
+  font-weight: 650;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) :is(.pdv-escolha, .pdv-terminal) select {
+  display: block;
+  width: 100%;
+  margin: 2px 0 0;
+  padding: 3px 7px;
+  min-height: 32px;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) #trocar-area {
+  font-size: .82rem;
+  padding: 5px 8px;
+  min-height: 32px;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) #instalar-pwa {
+  grid-area: instalar;
+  align-self: center;
+  justify-self: end;
+  white-space: nowrap;
+  margin: 4px 8px;
+  padding: 5px 9px;
+  font-size: .8rem;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) #licenca-pdv {
+  grid-area: licenca;
+  margin: 4px 10px 0;
+  padding: 6px 10px;
+}
+
+.pdv-pagina:has(#area-vendas:not([hidden])) #notice {
+  grid-area: retorno;
+  margin: 0 10px 5px;
+  padding: 3px 8px;
+  background: white;
+  border-radius: 6px;
+  font-size: .85rem;
+}
+
+#notice:empty,
+[data-pdv-retorno]:empty {
+  display: none;
+}
+
+[data-pdv-retorno] {
+  color: #235037;
+  font-weight: 650;
+}
+
+.pdv-superficie {
+  grid-area: frente;
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 195px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px 10px 4px;
 }
 
 .pdv-superficie .pdv-pedidos {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
   align-items: center;
+  padding: 7px 12px;
   border-left: 4px solid #8ca693;
 }
 
@@ -31,40 +178,294 @@
 }
 
 .pdv-pedidos h2,
-.pdv-pedidos p {
+.pdv-pedidos p,
+.pdv-titulo-itens h2 {
   margin: 0;
 }
 
-.pdv-pedidos ul {
+.pdv-pedidos button,
+.pdv-titulo-itens button {
+  padding: 4px 10px;
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+#conteudo-pedidos-online {
   grid-column: 1 / -1;
-  margin-block: 0;
-}
-
-.pdv-resumo-itens {
   min-width: 0;
-  margin: 0;
 }
 
-.pdv-resumo-itens h2 {
-  margin: 0;
+#conteudo-pedidos-online ul {
+  margin-block: 2px 0;
+  padding-left: 1.35rem;
+}
+
+.pdv-pedidos #lista-pedidos-online-pdv {
+  overflow: clip;
+  max-height: none;
+}
+
+.pdv-pedidos li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdv-pedidos li:nth-child(n+3) {
+  display: none;
+}
+
+.pdv-superficie .frente-grade {
+  grid-template-columns: minmax(177px, .9fr) minmax(0, 2.2fr) minmax(151px, .85fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.pdv-identificacao,
+.pdv-busca,
+.pdv-acoes-venda {
+  display: grid;
+  gap: 6px;
 }
 
 .pdv-identificacao {
-  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+}
+
+.pdv-identificacao label,
+.pdv-busca label {
+  margin: 0;
+  font-size: .83rem;
 }
 
 .pdv-identificacao output {
-  min-width: 0;
+  margin: 1px 0 4px;
+  padding: 3px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pdv-busca {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(64px, 0.35fr);
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(60px, .38fr);
 }
 
-.pdv-busca label {
+.pdv-busca input {
+  margin: 1px 0 6px;
+}
+
+.pdv-acoes-venda {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pdv-acoes-venda button {
   margin: 0;
+  min-height: 44px;
+  padding: 6px;
+  font-size: .89rem;
+}
+
+#salvar-adicionais {
+  grid-column: 1 / -1;
+}
+
+#status-ajuste-frente {
+  margin: 3px 0;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.pdv-titulo-itens {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.pdv-superficie .frente-itens {
+  overflow: clip;
+}
+
+.pdv-superficie .frente-itens .frente-tabela {
+  overflow: clip;
+}
+
+.pdv-superficie .frente-itens :is(th, td):last-child,
+.pdv-superficie .frente-itens tr:nth-child(n+5) {
+  display: none;
+}
+
+#resumo-venda-pdv .total {
+  background: #153d27;
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: white;
+}
+
+#resumo-venda-pdv p {
+  margin: 0 0 8px;
+}
+
+.pdv-acoes-recebimento {
+  display: grid;
+  gap: 6px;
+}
+
+.pdv-acoes-recebimento button {
+  min-height: 43px;
+  padding: 5px 8px;
+}
+
+#area-vendas:not(:has(#desconto-frente:not([hidden]))) #abrir-desconto-frente,
+.pdv-abrir-operacoes {
+  display: none;
+}
+
+.pdv-operacoes {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+.pdv-operacoes button {
+  min-height: 46px;
+  text-align: left;
+  border-color: #aec2b4;
+  color: #183d29;
+  font-weight: 650;
+}
+
+.frente-atalhos {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 9px;
+}
+
+.pdv-pagina .frente-comandas {
+  max-height: min(88dvh, calc(100dvh - 18px));
+  overscroll-behavior: contain;
+}
+
+.pdv-pagina .frente-comandas #lista-pedidos-online-pdv {
+  max-height: none;
+  overflow: visible;
+}
+
+#pdv-painel-ajustes:has(#ajustes-caixa:not([hidden])) .pdv-sem-ajustes {
+  display: none;
+}
+
+@media (max-width: 930px) {
+  .pdv-pagina:has(#area-vendas:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      "marca marca instalar"
+      "loja terminal terminal"
+      "licenca licenca licenca"
+      "frente frente frente"
+      "retorno retorno retorno";
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+
+  .pdv-superficie {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdv-superficie > .pdv-operacoes {
+    display: none;
+  }
+
+  .pdv-abrir-operacoes {
+    display: inline-block;
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 640px) {
+  .pdv-pagina:has(#area-vendas:not([hidden])) .pdv-escolha {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .pdv-pagina:has(#area-vendas:not([hidden])) #trocar-area {
+    align-self: start;
+    justify-self: start;
+    min-height: 24px;
+    padding: 1px 6px;
+  }
+
+  .pdv-superficie {
+    padding: 5px 7px 2px;
+    gap: 5px;
+  }
+
+  .pdv-superficie .frente-grade {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(44px, 1fr) auto;
+    gap: 5px;
+  }
+
+  .pdv-superficie .frente-grade > section {
+    padding: 6px 8px;
+  }
+
+  .pdv-pedidos li:nth-child(n+2),
+  .pdv-superficie .frente-itens tr:nth-child(n+3),
+  .pdv-superficie .frente-itens thead,
+  .pdv-superficie .frente-itens :is(th, td):is(:first-child,:nth-child(4)) {
+    display: none;
+  }
+
+  .pdv-superficie h2 {
+    font-size: 1rem;
+    margin-bottom: 0;
+  }
+
+  .pdv-acoes-venda {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pdv-acoes-venda button {
+    min-height: 38px;
+    font-size: .79rem;
+  }
+
+  .pdv-superficie .frente-pagamento {
+    display: grid;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+    gap: 7px;
+    align-items: start;
+  }
+
+  #resumo-venda-pdv .total {
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  .frente-atalhos {
+    justify-content: end;
+  }
+
+  .frente-atalhos span {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) and (max-height: 700px) {
+  .pdv-superficie .frente-contexto h2,
+  .pdv-superficie .frente-itens tbody tr:nth-child(n+2),
+  .pdv-superficie .frente-pagamento .frente-linha {
+    display: none;
+  }
+
 }

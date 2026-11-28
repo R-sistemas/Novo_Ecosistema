@@ -1,0 +1,85 @@
+<dialog id="pdv-painel-caixa" class="frente-comandas cash" aria-labelledby="pdv-titulo-caixa">
+  <h2 id="pdv-titulo-caixa">Movimentação de caixa</h2>
+  <p id="balance"></p>
+  <form id="cash">
+    <label for="amount" id="amount-label"></label><input id="amount" type="number" min="0" step="0.01" required>
+    <div id="cash-actions"></div>
+  </form>
+  <p id="closing"></p><p data-pdv-retorno role="status"></p>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-historico" class="frente-comandas" aria-labelledby="pdv-titulo-historico">
+  <h2 id="pdv-titulo-historico">Histórico do caixa</h2>
+  <ol id="history"></ol>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-recebimentos" class="frente-comandas" aria-labelledby="pdv-titulo-recebimentos">
+  <h2 id="pdv-titulo-recebimentos">Pagamentos online da loja</h2>
+  <label for="data-online">Data dos pagamentos</label><input id="data-online" type="date">
+  <p id="resumo-online" role="status"></p><ol id="recebimentos-online"></ol>
+  <button id="atualizar-online" type="button" class="secondary">Atualizar pagamentos</button>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-acertos" class="frente-comandas" aria-labelledby="pdv-titulo-acertos">
+  <h2 id="pdv-titulo-acertos">Acertos de entregas pendentes</h2>
+  <p>Confira com o entregador o dinheiro ou o comprovante e a devolução da maquininha. A entrega pode ser concluída antes de abrir o caixa.</p>
+  <p id="aviso-acertos" role="status"></p><div id="acertos-pendentes" aria-live="polite"></div>
+  <button id="atualizar-acertos" type="button" class="secondary">Atualizar acertos</button>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-ajustes" class="frente-comandas" aria-labelledby="titulo-ajustes-caixa">
+  <h2 id="titulo-ajustes-caixa">Ajustes de pedidos</h2>
+  <p class="pdv-sem-ajustes">Nenhum ajuste pendente.</p>
+  <section id="ajustes-caixa" hidden aria-labelledby="titulo-ajustes-caixa"><div id="lista-ajustes-caixa"></div></section>
+  <p data-pdv-retorno role="status"></p>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-cozinha" class="frente-comandas" aria-labelledby="pdv-titulo-cozinha">
+  <h2 id="pdv-titulo-cozinha">Cozinha</h2>
+  <label for="meio-pedido-cozinha">Meio de recebimento do pedido no caixa</label>
+  <select id="meio-pedido-cozinha"><option>Dinheiro</option><option>Pix</option><option>Cartão</option></select>
+  <button id="atualizar-cozinha" type="button">Atualizar pedidos</button>
+  <p id="aviso-cozinha" role="status"></p><div id="fila-cozinha"></div>
+  <p data-pdv-retorno role="status"></p>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-itens" class="frente-comandas" aria-labelledby="pdv-titulo-itens" data-pdv-conteudo="conteudo-itens-pdv">
+  <h2 id="pdv-titulo-itens">Todos os itens da venda</h2>
+  <div data-pdv-encaixe></div>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-fila" class="frente-comandas" aria-labelledby="pdv-titulo-fila" data-pdv-conteudo="conteudo-pedidos-online">
+  <h2 id="pdv-titulo-fila">Pedidos online</h2>
+  <div data-pdv-encaixe></div>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="pdv-painel-operacoes" class="frente-comandas" aria-labelledby="pdv-titulo-operacoes" data-pdv-conteudo="pdv-operacoes">
+  <h2 id="pdv-titulo-operacoes">Funções do caixa</h2>
+  <div data-pdv-encaixe></div>
+  <button type="button" class="secondary" data-pdv-fechar>Voltar ao PDV</button>
+</dialog>
+<dialog id="dialogo-acerto" class="frente-comandas" aria-labelledby="titulo-acerto">
+<h2 id="titulo-acerto">Conferir recebimento da entrega</h2>
+<p id="resumo-acerto"></p>
+<form id="form-acerto">
+<label id="grupo-comprovante-acerto" for="comprovante-acerto" hidden>Digite a referência do comprovante da maquininha
+<input id="comprovante-acerto" maxlength="100" autocomplete="off"></label>
+<label><input id="conferencia-acerto" type="checkbox" required> Conferi o valor recebido do entregador</label>
+<label id="grupo-maquininha-acerto" hidden><input id="maquininha-devolvida" type="checkbox"> A maquininha voltou ao estabelecimento</label>
+<button>Registrar recebimento no caixa</button>
+</form>
+<p id="erro-acerto" role="alert"></p>
+<button id="fechar-acerto" type="button" class="secondary">Voltar</button>
+</dialog>
+<dialog id="resolver-ajuste-caixa" class="frente-comandas" aria-labelledby="titulo-resolver-ajuste">
+<h2 id="titulo-resolver-ajuste">Resolver ajuste</h2><p id="resumo-ajuste-caixa"></p>
+<form id="form-resolver-ajuste">
+<label for="decisao-ajuste-caixa">Decisão</label>
+<select id="decisao-ajuste-caixa"><option value="aplicar">Aplicar ajuste combinado</option><option value="encerrar">Encerrar sem alterar a comanda</option></select>
+<label for="nota-ajuste-caixa">Como a solicitação foi resolvida?</label>
+<input id="nota-ajuste-caixa" minlength="3" maxlength="240" required>
+<button>Salvar decisão</button>
+</form>
+<p id="aviso-ajuste-caixa" role="status"></p>
+<button id="fechar-ajuste-caixa" type="button" class="secondary">Voltar</button>
+</dialog>

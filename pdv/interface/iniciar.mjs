@@ -165,7 +165,6 @@ const vendas = montarVendas({
   renderizar,
   opcoesPagamento,
   pixFrente,
-  dialogoPesagem,
   total,
   desconto,
   renderizarProdutos,

@@ -1,14 +1,23 @@
-import { carregarAdministracao } from "../dados/pagina.mjs";
+import { carregarParcialPdv } from "../dados/pagina.mjs";
+import { configurarPaineisPdv } from "./paineis-pdv.mjs";
+
+async function prepararParcial(nome, id) {
+  const parcial = document.createElement("template");
+  parcial.innerHTML = await carregarParcialPdv(nome);
+  if (!parcial.content.getElementById(id)) throw new Error("Estrutura do PDV inválida.");
+  return parcial.content;
+}
 
 async function iniciarPagina() {
   const login = document.getElementById("login");
   try {
-    const parcial = document.createElement("template");
-    parcial.innerHTML = await carregarAdministracao();
-    if (!parcial.content.querySelector("#area-administracao")) {
-      throw new Error("Estrutura da administração inválida.");
-    }
-    document.querySelector('template[data-pdv-parcial="administracao"]').replaceWith(parcial.content);
+    const [administracao, vendas] = await Promise.all([
+      prepararParcial("administracao", "area-administracao"),
+      prepararParcial("vendas", "pdv-painel-caixa"),
+    ]);
+    document.querySelector('template[data-pdv-parcial="administracao"]').replaceWith(administracao);
+    document.querySelector('template[data-pdv-parcial="vendas"]').replaceWith(vendas);
+    configurarPaineisPdv();
     await import("../../pdv.mjs");
     login.inert = false;
   } catch {
