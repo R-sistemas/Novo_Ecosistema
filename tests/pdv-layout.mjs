@@ -44,6 +44,11 @@ const rpc = {
   registrar_venda_com_desconto: () => 1050,
   fila_cozinha: () => filas,
   comandas_pendentes: () => [pedido],
+  comandas_para_cancelar: () => ({
+    gestor: false, historico: [],
+    comandas: [{ ...pedido, iniciou_preparo: true, solicitacao: null }],
+  }),
+  solicitar_cancelamento_comanda: () => "pendente",
   acertos_entrega_pendentes: () => [acerto],
   ajustes_pendentes_caixa: () => [ajuste],
   pix_frente_disponivel: () => "sandbox",
@@ -198,6 +203,11 @@ try {
   await id("voltar-balcao").click();
   await id("abrir-cancelamentos-caixa").click();
   await aberto("dialogo-cancelamentos");
+  await page.getByRole("button", { name: "Selecionar para cancelar" }).click();
+  await id("motivo-cancelamento").fill("Confirmação do cliente");
+  await page.getByRole("button", { name: "Solicitar autorização" }).click();
+  await id("aviso-cancelamento").getByText(/Solicitação enviada ao gestor/).waitFor();
+  assert.equal(chamadas.find(c => c.nome === "solicitar_cancelamento_comanda").dados.p_pedido, pedido.id);
   await id("fechar-cancelamentos").click();
 
   await id("search").fill(produto.codigo);

@@ -11,12 +11,13 @@ export function prepararPreferencias(area,avisar) {
   const erro = area.querySelector("[role=alert]");
   const painel = area.querySelector("[data-previa]");
   const metodos = area.querySelector("[data-metodos]");
+  const restaurar = area.querySelector("[data-restaurar-aparencia]");
   const mapaAtual = area.querySelector("[data-mapa-atual]");
   let empresa, original, menu, arte, ocupada = false, versao = 0;
   const bloquear = ativo => {
     ocupada = ativo;
     for (const grupo of grupos) grupo.disabled = ativo;
-    form.querySelector('[type="submit"]').disabled = ativo;
+    form.querySelector('[type="submit"]').disabled = restaurar.disabled = ativo;
   };
   const rascunho = () => ({
     nome:original.nome, ...arte,
@@ -53,6 +54,13 @@ export function prepararPreferencias(area,avisar) {
     return config.slug ? consultarVitrine(config.slug) : null;
   }
   form.addEventListener("input",previa);
+  restaurar.onclick = () => {
+    campos.cardapio_cor.value = "#175d2d";
+    campos.cardapio_fundo.value = "#f4f6f2";
+    arte = { cardapio_logo:null, cardapio_agradecimento:null };
+    previa();
+    avisar("Visual padrão na prévia. Salve para publicar.");
+  };
   for (const [campo,tipo] of Object.entries({cardapio_logo:"logo",cardapio_agradecimento:"agradecimento"})) {
     const arquivo = campos["arquivo_" + tipo];
     arquivo.onchange = async () => {

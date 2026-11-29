@@ -9,7 +9,6 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const root = path.resolve(process.argv[2] || ".");
 const original = execFileSync("git", ["show", "d950113:index.html"], { encoding: "utf8" });
-const administracao = execFileSync("git", ["show", "d950113:pdv/partes/administracao.html"], { encoding: "utf8" });
 const mime = { ".html": "text/html", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 const server = http.createServer(async (req, res) => {
   try {
@@ -43,26 +42,29 @@ try {
   await dom.route("**/pdv.mjs", route => route.fulfill({
     contentType: "text/javascript", body: "window.pdvCarregado = true;"
   }));
+  const requisicoes = [];
+  dom.on("request", req => requisicoes.push(new URL(req.url()).pathname));
   await dom.goto(base + "/");
   await dom.waitForFunction(() => window.pdvCarregado && !document.getElementById("login").inert);
   await dom.locator("#instalar-pwa:visible").waitFor();
   const atual = await dom.evaluate(estrutura);
+  const rotasPdv = [...requisicoes];
   await dom.setContent(original.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ""));
-  await dom.evaluate(html => {
-    const parcial = document.createElement("template");
-    parcial.innerHTML = html;
-    document.querySelector('template[data-pdv-parcial="administracao"]').replaceWith(parcial.content);
+  await dom.evaluate(() => {
     document.getElementById("login").inert = false;
     document.getElementById("instalar-pwa").hidden = false;
-  }, administracao);
+  });
   const antes = await dom.evaluate(estrutura);
+  for (const id of ["entrada", "trocar-area"]) delete antes[id];
   for (const [id, controle] of Object.entries(antes)) assert.deepEqual(atual[id], controle, id);
-  console.log("PASS controles e contratos de formulário preservados após redistribuição do DOM");
+  assert.deepEqual(rotasPdv.filter(rota => rota.startsWith("/pdv/partes/")), ["/pdv/partes/vendas.html"]);
+  assert.ok(!rotasPdv.includes("/administracao.css"));
+  assert.ok(!["entrada", "area-administracao", "trocar-area"].some(id => id in atual));
+  console.log("PASS entrada única, controles operacionais e carregamento apenas do partial de vendas");
   testes++;
   await dom.close();
 
-  for (const caso of ["vendas", "administracao", "em_debito", "bloqueada_total"]) {
-    const area = caso === "administracao" ? caso : "vendas";
+  for (const caso of ["vendas", "em_debito", "bloqueada_total"]) {
     const page = await browser.newPage();
     const errors = [], chamadas = [];
     let aberto = false;
@@ -78,8 +80,6 @@ try {
         else if (nome === "registrar_venda_com_desconto") json = 1250;
         else if (nome === "licenca_pdv") json = caso;
         else if (nome === "pix_frente_disponivel") json = false;
-        else if (nome === "listar_terminais_gestor") json = [{ id: "terminal-teste", nome: "Caixa teste", email: "teste@example.com" }];
-        else if (nome === "configurar_mesa_cardapio") json = { loja: "loja-teste", mesa: 7 };
         else if (nome === "recebimentos_online_da_loja") json = { quantidade: 0, total_centavos: 0, frete_centavos: 0, pedidos: [] };
         else json = [];
       } else if (nome === "empresas") json = [{ id: "empresa-teste", nome: "Loja teste", nome_pdv: "PDV teste",
@@ -93,13 +93,12 @@ try {
       await route.fulfill({ json });
     });
     await page.goto(base + "/index.html");
-    await page.locator("#login").waitFor();
+    await page.getByRole("heading", { name: "Frente Caixa", exact: true }).waitFor();
     await page.waitForFunction(() => !document.getElementById("login").inert);
     await page.locator("#email").fill("teste@example.com");
     await page.locator("#password").fill("senha-teste");
-    await page.locator("#entrada").selectOption(area);
     await page.locator("#login button").click();
-    await page.locator("#area-" + area).waitFor();
+    await page.locator("#area-vendas").waitFor();
     if (caso === "em_debito" || caso === "bloqueada_total") {
       const aviso = page.locator("#licenca-pdv");
       await aviso.waitFor();
@@ -112,7 +111,7 @@ try {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.screenshot({ path: path.join(process.env.CENTRAL_1B_CAPTURAS, "pdv-" + caso + "-mobile.png") });
       }
-    } else if (area === "vendas") {
+    } else {
       await page.locator('[data-pdv-abrir="pdv-painel-caixa"]').click();
       await page.locator("#amount").fill("10");
       await page.getByRole("button", { name: "Abrir caixa", exact: true }).click();
@@ -128,29 +127,19 @@ try {
       await page.locator("#notice").filter({ hasText: "Venda registrada" }).waitFor();
       assert.equal(chamadas.filter(c => c.nome === "registrar_venda_com_desconto").length, 1);
       assert.equal(chamadas.find(c => c.nome === "abrir_caixa").dados.p_abertura, 1000);
-    } else {
-      await page.locator('[data-admin-abrir="configurar-mesa"]').click();
-      await page.locator("#numero-mesa").fill("7");
-      await page.locator("#configurar-mesa button").click();
-      await page.locator("#resultado-mesa").waitFor();
-      assert.match(await page.locator("#link-mesa").inputValue(), /cardapio\.html\?loja=loja-teste&mesa=7/);
-      await page.locator("dialog[open] .admin-modal-fechar").click();
-      await page.locator('[data-admin-abrir="cadastrar-operador"]').click();
-      await page.locator("#novo-operador-perfil").selectOption("cozinha");
-      assert.equal(await page.locator("#novo-operador-terminal").isVisible(), false);
     }
     assert.deepEqual(errors, []);
     console.log("PASS", caso, "login e operação com serviços simulados");
     testes++;
     await page.close();
   }
-  if (await fs.stat(path.join(root, "pdv/partes/administracao.html")).catch(() => null)) {
+  {
     for (const falha of ["http", "rede", "vazio", "invalido"]) {
       const page = await browser.newPage();
       let iniciou = false, primeira = true;
       await page.route("**/pdv.mjs", async route => { iniciou = true; await route.fulfill({ contentType: "text/javascript", body: "window.pdvCarregado = true;" }); });
-      await page.route("**/pdv/partes/administracao.html", async route => {
-        if (!primeira) return route.fulfill({ contentType: "text/html", body: await fs.readFile(path.join(root, "pdv/partes/administracao.html"), "utf8") });
+      await page.route("**/pdv/partes/vendas.html", async route => {
+        if (!primeira) return route.fulfill({ contentType: "text/html", body: await fs.readFile(path.join(root, "pdv/partes/vendas.html"), "utf8") });
         primeira = false;
         if (falha === "http") return route.fulfill({ status: 503, body: "Indisponível" });
         if (falha === "rede") return route.abort();
@@ -164,7 +153,7 @@ try {
       if (falha === "http") {
         await page.getByRole("button", { name: "Recarregar" }).click();
         await page.waitForFunction(() => window.pdvCarregado && !document.getElementById("login").inert);
-        assert.equal(await page.locator("#area-administracao").count(), 1);
+        assert.equal(await page.locator("#pdv-painel-caixa").count(), 1);
         console.log("PASS recarregar após falha recupera a página");
         testes++;
       }
@@ -173,17 +162,17 @@ try {
       await page.close();
     }
   }
-  if (await fs.stat(path.join(root, "pdv/partes/administracao.html")).catch(() => null)) {
+  {
     const page = await browser.newPage();
     let liberar, recebido;
     const espera = new Promise(resolve => { liberar = resolve; });
     const solicitada = new Promise(resolve => { recebido = resolve; });
-    await page.route("**/pdv/partes/administracao.html", async route => {
+    await page.route("**/pdv/partes/vendas.html", async route => {
       recebido();
       await espera;
-      await route.fulfill({ contentType: "text/html", body: await fs.readFile(path.join(root, "pdv/partes/administracao.html"), "utf8") });
+      await route.fulfill({ contentType: "text/html", body: await fs.readFile(path.join(root, "pdv/partes/vendas.html"), "utf8") });
     });
-    await page.route("**/pdv.mjs", route => route.fulfill({ contentType: "text/javascript", body: "window.pdvCarregado = Boolean(document.getElementById('area-administracao'));" }));
+    await page.route("**/pdv.mjs", route => route.fulfill({ contentType: "text/javascript", body: "window.pdvCarregado = Boolean(document.getElementById('pdv-painel-caixa'));" }));
     await page.goto(base + "/", { waitUntil: "domcontentloaded" });
     await solicitada;
     assert.equal(await page.locator("#login").evaluate(e => e.inert), true);

@@ -256,6 +256,11 @@ test("Chrome percorre login, equipe, cadastro, listagem e remoção",{
     await pagina.getByRole("button",{name:"Entrar"}).click();
     await pagina.locator("#pagina").getByText("Página 1",{exact:true}).waitFor();
     await pagina.getByRole("button",{name:"Equipe e terminais"}).click();
+    const nomePdv = "Frente Caixa ".padEnd(100,"A");
+    await pagina.getByLabel("Nome do PDV",{exact:true}).fill(nomePdv);
+    await pagina.getByRole("button",{name:"Salvar nome do PDV"}).click();
+    await pagina.getByText("Nome do PDV atualizado.",{exact:true}).waitFor();
+    assert.equal((await api(url(A),"a")).body.nome_pdv,nomePdv);
     const email="browser@example.invalid";
     await pagina.getByLabel("E-mail do operador").fill(email);
     await pagina.getByLabel("Senha inicial").fill("fixture-longa-123");

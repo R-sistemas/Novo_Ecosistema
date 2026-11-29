@@ -6,7 +6,7 @@ const mensagens = {
   bloqueada_total: "Operação suspensa. Novos caixas e vendas estão bloqueados."
 };
 
-export function configurarLicencaPdv({ el, estado, area, renderizar }) {
+export function configurarLicencaPdv({ el, estado, renderizar }) {
   const aviso = document.createElement("p");
   aviso.id = "licenca-pdv";
   aviso.className = "panel";
@@ -17,7 +17,7 @@ export function configurarLicencaPdv({ el, estado, area, renderizar }) {
 
   async function atualizar() {
     const empresa = el("empresa").value;
-    if (!empresa || area() !== "vendas") {
+    if (!empresa) {
       aviso.hidden = true;
       return;
     }
@@ -29,7 +29,7 @@ export function configurarLicencaPdv({ el, estado, area, renderizar }) {
     const versao = ++consulta;
     try {
       const situacao = await consultarLicencaPdv(empresa);
-      if (versao !== consulta || el("empresa").value !== empresa || area() !== "vendas") return;
+      if (versao !== consulta || el("empresa").value !== empresa) return;
       aviso.textContent = mensagens[situacao] ?? "";
       if (aviso.textContent && !aviso.isConnected) el("operacao").prepend(aviso);
       aviso.hidden = !aviso.textContent;

@@ -1,4 +1,5 @@
 import { carregarParcialPdv } from "../dados/pagina.mjs";
+import { inserirDialogoCancelamentos } from "../../cancelar-comanda.mjs";
 import { configurarPaineisPdv } from "./paineis-pdv.mjs";
 
 async function prepararParcial(nome, id) {
@@ -11,12 +12,9 @@ async function prepararParcial(nome, id) {
 async function iniciarPagina() {
   const login = document.getElementById("login");
   try {
-    const [administracao, vendas] = await Promise.all([
-      prepararParcial("administracao", "area-administracao"),
-      prepararParcial("vendas", "pdv-painel-caixa"),
-    ]);
-    document.querySelector('template[data-pdv-parcial="administracao"]').replaceWith(administracao);
+    const vendas = await prepararParcial("vendas", "pdv-painel-caixa");
     document.querySelector('template[data-pdv-parcial="vendas"]').replaceWith(vendas);
+    inserirDialogoCancelamentos(document.getElementById("operacao"));
     configurarPaineisPdv();
     await import("../../pdv.mjs");
     login.inert = false;

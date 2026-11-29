@@ -5,8 +5,7 @@ import { createServer } from "node:http";
 import { resolve, sep, extname } from "node:path";
 import { before, after, test } from "node:test";
 import handler from "../api/cadastrar-operador.mjs";
-import { entrar } from "../supabase-pdv.mjs";
-import { atualizarProduto } from "../pdv/dados/catalogo.mjs";
+import { entrar, solicitar } from "../supabase-pdv.mjs";
 
 const require = createRequire(import.meta.url);
 const { PGlite } = require(process.env.PAINEL_PGLITE_MODULE || "@electric-sql/pglite");
@@ -148,7 +147,7 @@ test("RPC e API isolam as lojas, negam operador e incluem inativos com cursor", 
   assert.equal(first.produtos.every(p=>p.empresa_id===lojaA),true);
 });
 
-test("mutação cria uma trilha redigida; reativação e PDV REST compartilham o trigger", async t => {
+test("mutação cria uma trilha redigida; reativação pelo painel e alteração REST compartilham o trigger", async t => {
   simularSupabase(t, async (url,init) => {
     if (url.pathname === "/auth/v1/token") return Response.json({
       user:{id:gestores.a}, access_token:"a", refresh_token:"fixture", expires_in:3600
@@ -183,7 +182,7 @@ test("mutação cria uma trilha redigida; reativação e PDV REST compartilham o
     assert.equal(linhas[2].depois.ativo,true);
 
     await entrar("fixture","fixture");
-    await atualizarProduto(lojaA,id,{ativo:false});
+    await solicitar("/rest/v1/produtos?empresa_id=eq." + lojaA + "&id=eq." + id,{ativo:false},"PATCH");
     const legado = (await trilha(id)).rows;
     assert.equal(legado.length,4);
     assert.equal(legado[3].autor_id,gestores.a);

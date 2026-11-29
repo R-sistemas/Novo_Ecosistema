@@ -7,11 +7,9 @@ export function limparLojaPdv(ctx) {
   invalidarAjustesCaixa();
   el("operacao").dispatchEvent(new Event("invalidar-loja"));
   for (const dialogo of document.querySelectorAll("dialog[open]")) dialogo.close();
-  el("area-vendas").hidden = el("area-administracao").hidden = true;
-  el("resultado-mesa").hidden = true;
-  for (const id of ["catalogo-gestor","fila-cozinha","comandas-pendentes","acertos-pendentes",
-    "recebimentos-online","resumo-online","lista-cancelamentos","lista-historico-cancelamentos",
-    "operadores-da-loja","email-permissao-kds","terminal-pdv","editar-terminal","numero-acertos"]) {
+  el("area-vendas").hidden = true;
+  for (const id of ["fila-cozinha","comandas-pendentes","acertos-pendentes","recebimentos-online",
+    "resumo-online","terminal-pdv","numero-acertos"]) {
     el(id).replaceChildren();
   }
   const licenca = el("licenca-pdv");
@@ -23,7 +21,6 @@ export function limparLojaPdv(ctx) {
   ctx.setVendaPendente(undefined);
   ctx.limparContexto();
   ctx.limparPagamento();
-  ctx.editarProduto();
   estado.sessao = null;
   estado.fechamentos = [];
   estado.licencaBloqueada = false;

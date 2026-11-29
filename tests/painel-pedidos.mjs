@@ -249,10 +249,20 @@ test("Chrome abre filtros, paginação e detalhe pela entrada do painel",{
   try{
     await new Promise(resolve=>servidor.listen(0,"127.0.0.1",resolve));
     const pagina=await navegador.newPage(), base="http://127.0.0.1:"+servidor.address().port;
-    await pagina.route("https://eyqxxlcmxlilgogxdcoq.supabase.co/**",route=>{
+    await pagina.route("https://eyqxxlcmxlilgogxdcoq.supabase.co/**",async route=>{
       const u=new URL(route.request().url());
       if(u.pathname==="/auth/v1/token")return route.fulfill({json:{user:{id:ids.a},access_token:"a",refresh_token:"fixture",expires_in:3600}});
       if(u.pathname==="/rest/v1/membros")return route.fulfill({json:[{empresas:{id:a,nome:"Loja A"}}]});
+      const rpc = u.pathname.split("/").at(-1);
+      if (rpc === "comandas_para_cancelar" || rpc === "resolver_cancelamento_comanda") {
+        const dados = route.request().postDataJSON();
+        assert.equal(route.request().headers().authorization,"Bearer a");
+        const parametros = rpc === "comandas_para_cancelar"
+          ? [dados.p_empresa,dados.p_busca] : [dados.p_empresa,dados.p_id,dados.p_aprovar,dados.p_decisao];
+        const assinatura = parametros.map((_,i) => "$" + (i+1)).join(",");
+        const {rows} = await como("a","select " + rpc + "(" + assinatura + ") as dados",parametros);
+        return route.fulfill({json:rpc === "comandas_para_cancelar" ? rows[0].dados : null});
+      }
       return route.abort();
     });
     await pagina.goto(base+"/admin-loja.html");
@@ -292,6 +302,41 @@ test("Chrome abre filtros, paginação e detalhe pela entrada do painel",{
     await dialogo.waitFor();
     await pagina.keyboard.press("Escape");
     assert.equal(await area.locator("[data-pedido-dados]").textContent(),"");
+
+    await t.test("gestor busca, nega e aprova cancelamentos em Pedidos sem caixa",async ()=>{
+      const p1 = pedido(110), p2 = pedido(111), c1 = pedido(112), c2 = pedido(113);
+      await db.query(`insert into pedidos_online(id,empresa_id,cliente,mesa,itens,total_centavos,estado) values
+        ($1,$3,'Ensaio negar',41,$4,1000,'preparo'), ($2,$3,'Ensaio aprovar',42,$4,1000,'preparo')`,
+        [p1,p2,a,JSON.stringify(snapshot)]);
+      await como("op","select solicitar_cancelamento_comanda($1,$2,$3,$4)",[a,p1,c1,"Motivo informado pelo operador"]);
+      await como("op","select solicitar_cancelamento_comanda($1,$2,$3,$4)",[a,p2,c2,"Motivo informado pelo operador"]);
+      await area.getByRole("button",{name:"Cancelamentos de comanda",exact:true}).click();
+      const modal = area.getByRole("dialog",{name:"Cancelamentos de comanda"});
+      await modal.getByLabel("Número da comanda ou da mesa").fill("41");
+      await modal.getByRole("button",{name:"Buscar ou atualizar"}).click();
+      await modal.getByText(/Mesa 41.*Ensaio negar/).waitFor();
+      assert.equal(await modal.getByText(/Ensaio aprovar/).count(),0);
+      await modal.getByRole("button",{name:"Revisar solicitação"}).click();
+      await modal.getByLabel("Decisão do gestor").selectOption("negar");
+      await modal.getByLabel("Motivo da negativa").fill("Cliente manteve o pedido");
+      await modal.getByRole("button",{name:"Registrar decisão"}).click();
+      await modal.getByRole("status").getByText(/Cancelamento negado/).waitFor();
+      await modal.getByText("Últimas decisões",{exact:true}).click();
+      await modal.getByText(/Negativa: Cliente manteve o pedido/).waitFor();
+
+      await modal.getByLabel("Número da comanda ou da mesa").fill("42");
+      await modal.getByRole("button",{name:"Buscar ou atualizar"}).click();
+      await modal.getByText(/Mesa 42.*Ensaio aprovar/).waitFor();
+      await modal.getByRole("button",{name:"Revisar solicitação"}).click();
+      await modal.getByRole("button",{name:"Registrar decisão"}).click();
+      await modal.getByRole("status").getByText(/Comanda cancelada/).waitFor();
+      await modal.getByText(/Cancelada.*Decidido por a@example.invalid/).waitFor();
+      const {rows} = await db.query("select estado,resolvido_por from cancelamentos_comanda where id in ($1,$2) order by id",[c1,c2]);
+      assert.deepEqual(rows,[{estado:"negado",resolvido_por:ids.a},{estado:"cancelado",resolvido_por:ids.a}]);
+      assert.equal((await db.query("select count(*)::int total from caixas where operador_id=$1",[ids.a])).rows[0].total,0);
+      await modal.getByRole("button",{name:"Voltar",exact:true}).click();
+      assert.equal(await modal.count(),0);
+    });
 
     const nav=pagina.locator("#lateral-painel nav button");
     assert.deepEqual(await nav.evaluateAll(ns=>ns.map(n=>n.id)),["aba-visao","aba-pedidos","aba-entregas","aba-financeiro","aba-catalogo","aba-mesas","aba-equipe","aba-preferencias"]);

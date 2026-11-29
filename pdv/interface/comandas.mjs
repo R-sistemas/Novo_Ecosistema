@@ -43,7 +43,7 @@ export function configurarComandas(ctx) {
   });
 
   async function carregarComandas() {
-    if (ctx.area() !== "vendas" || el("operacao").hidden) return;
+    if (el("operacao").hidden) return;
     const atual = ++consultaComandas;
     const lista = el("comandas-pendentes");
     const empresa = el("empresa").value;

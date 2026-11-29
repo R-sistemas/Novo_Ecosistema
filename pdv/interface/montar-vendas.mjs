@@ -47,7 +47,6 @@ export function montarVendas(ctx) {
     },
     vendaPendente: ctx.vendaPendente,
     adicionalPendente: ctx.adicionalPendente,
-    area: ctx.area,
   });
   const carregarAcertos = configurarAcertos({
     el,
@@ -57,7 +56,6 @@ export function montarVendas(ctx) {
     atualizar,
     carregarCozinha,
     estado,
-    area: ctx.area,
   });
   setInterval(() => {
     if (document.hidden) return;
@@ -91,7 +89,6 @@ export function montarVendas(ctx) {
     comandaAberta: ctx.comandaAberta,
     ambientePixFrente: ctx.ambientePixFrente,
     produtos: ctx.produtos,
-    area: ctx.area,
     ocupado,
   });
   configurarBuscaProdutos({
@@ -102,8 +99,9 @@ export function montarVendas(ctx) {
   });
   limparPagamento();
   renderizar();
-  configurarCancelamentos({
-    comandaAtual: ctx.comandaAberta,
+  const cancelamentos = configurarCancelamentos({
+    dialogo: el("dialogo-cancelamentos"),
+    empresa: () => el("empresa").value,
     atualizar: (id, resultado) => {
       if (resultado === "cancelado" && ctx.comandaAberta()?.id === id) {
         ctx.setComandaAberta(undefined);
@@ -116,6 +114,8 @@ export function montarVendas(ctx) {
       void carregarCozinha();
     },
   });
+  el("abrir-cancelamentos-caixa").onclick = () => cancelamentos.abrir(ctx.comandaAberta()?.comanda);
+  el("operacao").addEventListener("invalidar-loja", cancelamentos.limpar);
   configurarAdicionais({
     el,
     operar,

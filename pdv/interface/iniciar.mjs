@@ -1,5 +1,4 @@
-import { montarAdmin } from "./montar-admin.mjs";
-import { montarAcesso } from "./montar-acesso.mjs";
+import { configurarSessao } from "./sessao.mjs";
 import { montarVendas } from "./montar-vendas.mjs";
 import { el, reais, botao } from "./elementos.mjs";
 import { estado, carrinho, meios } from "../regras/estado.mjs";
@@ -25,9 +24,6 @@ let usuario;
 let empresasGerenciadas = new Set();
 let vendaPendente;
 let meioSelecionado;
-let area;
-let terminais = [];
-let catalogoAdmin = [];
 let comandaAberta;
 let adicionalPendente;
 let ambientePixFrente;
@@ -60,18 +56,12 @@ const atualizar = configurarAtualizacao({
   estado,
   pixFrente,
   renderizar: () => renderizar(),
-  renderizarCatalogoAdmin: () => admin.renderizarCatalogoAdmin(),
-  carregarAparencia: (config) => admin.carregarAparencia(config),
   carregarRecebimentosOnline,
-  area: () => area,
   usuario: () => usuario,
-  setTerminais: (valor) => { terminais = valor; },
   setAmbientePixFrente: (valor) => { ambientePixFrente = valor; },
-  setCatalogoAdmin: (valor) => { catalogoAdmin = valor; },
   setProdutos: (valor) => { produtos = valor; },
 });
 const { operar, ocupado } = configurarOperacao({ el });
-const admin = montarAdmin({ el, botao, reais, operar, atualizar, catalogoAdmin: () => catalogoAdmin });
 const renderizarProdutos = configurarCatalogoFrente({
   el,
   botao,
@@ -125,32 +115,27 @@ const operarCaixa = configurarOperacaoCaixa({
   atualizar,
   temItens,
 });
-montarAcesso({
-  editarProduto: admin.editarProduto,
+configurarSessao({
   el,
   operar,
   ocupado,
   limparContexto: () => {
     adicionalPendente = meioSelecionado = ambientePixFrente = undefined;
-    terminais = catalogoAdmin = produtos = [];
+    produtos = [];
     pixFrente.limpar();
   },
   atualizar,
   estado,
   carrinho,
   renderizar,
-  temItens,
-  vendas: () => vendas,
+  limparPagamento: () => vendas.limparPagamento(),
+  carregarComandas: () => vendas.carregarComandas(),
+  carregarAcertos: () => vendas.carregarAcertos(),
   setUsuario: (valor) => { usuario = valor; },
   setEmpresasGerenciadas: (valor) => { empresasGerenciadas = valor; },
-  empresasGerenciadas: () => empresasGerenciadas,
-  setArea: (valor) => { area = valor; },
-  area: () => area,
   setComandaAberta: (valor) => { comandaAberta = valor; },
   setVendaPendente: (valor) => { vendaPendente = valor; },
   vendaPendente: () => vendaPendente,
-  setProdutos: (valor) => { produtos = valor; },
-  terminais: () => terminais,
 });
 const vendas = montarVendas({
   el,
@@ -178,7 +163,6 @@ const vendas = montarVendas({
   setAdicionalPendente: (valor) => { adicionalPendente = valor; },
   meioSelecionado: () => meioSelecionado,
   setMeioSelecionado: (valor) => { meioSelecionado = valor; },
-  area: () => area,
   ambientePixFrente: () => ambientePixFrente,
   produtos: () => produtos,
 });
