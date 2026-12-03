@@ -1,0 +1,22 @@
+Aplicada 20261203104501_ed_ca_controle.sql
+Aplicada 20261203104502_ed_ca_cidades.sql
+Aplicada 20261203104503_ed_ca_vinculos.sql
+Aplicada 20261203104504_ed_ca_moderacao.sql
+Aplicada 20261203104505_ed_ca_agenda.sql
+Aplicada 20261203104506_ed_ca_leituras.sql
+PASS CA desligada preserva navegação, sessão CA, MFA e capacidades negativas
+PASS município verificado no gateway, alias reservado, cadastro, vínculo, CAS e empresa errada
+PASS prévia 30 min, expirada/revogada/sem capacidade, aprovação, publicação e reprovação com motivo
+PASS retirada com endereço validado, agenda, intervenção e exceção
+PASS suspensão refletida, métricas por origem e trilha auditável
+PASS Chrome 360/1280, prévia com novo login, aprovação, suspensão e métricas na Central
+PASS mudança de cidade reserva a rota histórica e rollback oculta e bloqueia a ED
+✔ Estação Delivery na CA com banco descartável (149842.7795ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 155842.1749

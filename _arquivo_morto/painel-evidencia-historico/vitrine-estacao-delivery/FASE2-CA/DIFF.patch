@@ -1,0 +1,1784 @@
+diff --git a/central/public/central.mjs b/central/public/central.mjs
+index 73a14f8..8125cd6 100644
+--- a/central/public/central.mjs
++++ b/central/public/central.mjs
+@@ -1,27 +1,44 @@
+ import { autenticar } from "./interface/acesso.mjs";
+ import { inventario } from "./interface/inventario.mjs";
+ import { auditoria } from "./interface/auditoria.mjs";
++import { painelEd } from "./estacao-delivery/interface/painel.mjs";
+ 
+ const sair = () => acesso.sair("Sua sessão terminou ou o acesso foi revogado.");
+ const painel = inventario(sair);
+ const trilha = auditoria(sair);
+ const navInventario = document.getElementById("nav-inventario");
+ const navAuditoria = document.getElementById("nav-auditoria");
++const ed = painelEd(() => {
++  painel.fechar();
++  trilha.fechar();
++  navInventario.removeAttribute("aria-current");
++  navAuditoria.removeAttribute("aria-current");
++}, sair);
+ 
+ function mostrarInventario() {
+   trilha.fechar();
++  ed.fechar();
+   navAuditoria.removeAttribute("aria-current");
+   navInventario.setAttribute("aria-current", "page");
+   painel.abrir();
+ }
+ 
+ navInventario.addEventListener("click", () => {
+-  if (!document.getElementById("auditoria").hidden) mostrarInventario();
++  if (!document.getElementById("auditoria").hidden || !document.getElementById("estacao-delivery-ca").hidden)
++    mostrarInventario();
+ });
+ navAuditoria.onclick = () => {
+   painel.fechar();
++  ed.fechar();
+   navInventario.removeAttribute("aria-current");
+   navAuditoria.setAttribute("aria-current", "page");
+   trilha.abrir();
+ };
+-const acesso = autenticar(mostrarInventario, () => { painel.fechar(); trilha.fechar(); });
++const acesso = autenticar(() => {
++  // Um link de prévia aberto em uma nova aba preserva o fragmento durante o login.
++  trilha.fechar();
++  navAuditoria.removeAttribute("aria-current");
++  navInventario.setAttribute("aria-current", "page");
++  painel.abrir();
++  void ed.verificar();
++}, () => { painel.fechar(); trilha.fechar(); ed.encerrar(); });
+diff --git a/central/public/dados/central.mjs b/central/public/dados/central.mjs
+index 68d1ba3..f2480fe 100644
+--- a/central/public/dados/central.mjs
++++ b/central/public/dados/central.mjs
+@@ -71,3 +71,5 @@ const rotaRecebedorMP = empresa => "credencial-mp?" + new URLSearchParams({ empr
+ export const lerRecebedorMP = (empresa, ambiente) =>
+   chamar(rotaRecebedorMP(empresa) + "&" + new URLSearchParams({ ambiente }), "GET");
+ export const aprovarRecebedorMP = (empresa, dados) => chamar(rotaRecebedorMP(empresa), "POST", dados);
++
++export { chamar as chamarCentral };
+diff --git a/central/vercel.json b/central/vercel.json
+index 7d350c3..9705f74 100644
+--- a/central/vercel.json
++++ b/central/vercel.json
+@@ -1,7 +1,11 @@
+ {
+   "framework": null,
+   "outputDirectory": "public",
++  "rewrites": [{ "source": "/estacao-delivery/previa", "destination": "/index.html" }],
+   "headers": [{
++    "source": "/estacao-delivery/previa",
++    "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
++  }, {
+     "source": "/(.*)",
+     "headers": [
+       { "key": "Cache-Control", "value": "private, no-store" },
+diff --git a/central/api/central/estacao-delivery.mjs b/central/api/central/estacao-delivery.mjs
+new file mode 100644
+index 0000000..423d3d4
+--- /dev/null
++++ b/central/api/central/estacao-delivery.mjs
+@@ -0,0 +1,76 @@
++import { erroApi, iniciar, supabase, tokenDe, uuid } from "../../lib/supabase.mjs";
++import { municipioIbge } from "../../lib/estacao-delivery-ibge.mjs";
++
++const operacoes = {
++  contexto: ["ed_ca_contexto"],
++  cidades: ["ed_ca_cidades"],
++  editarCidade: ["ed_ca_editar_cidade", "cidade", "revisao", "nome", "estado", "requisicao"],
++  lojas: ["ed_ca_lojas", "busca", "cidade", "pagina"],
++  loja: ["ed_ca_loja", "empresa", "cidade"],
++  vincular: ["ed_ca_vincular", "empresa", "origem", "cidade", "setor", "slug", "revisao", "requisicao"],
++  retirada: ["ed_ca_configurar_retirada", "empresa", "revisao", "habilitar", "endereco_validado", "requisicao"],
++  envios: ["ed_ca_envios", "cidade", "pagina"],
++  emitirPrevia: ["ed_ca_emitir_preview", "empresa", "ficha"],
++  previa: ["ed_ca_ler_preview", "token"],
++  aprovar: ["ed_ca_aprovar_ficha", "empresa", "ficha", "publicacao", "requisicao"],
++  reprovar: ["ed_ca_reprovar", "empresa", "ficha", "publicacao", "motivo", "requisicao"],
++  publicar: ["ed_ca_publicar", "empresa", "revisao", "estado", "motivo", "requisicao"],
++  agenda: ["ed_salvar_agenda", "empresa", "revisao", "fuso", "mensagem", "turnos", "central", "requisicao"],
++  comando: ["ed_ca_comando", "empresa", "revisao", "modo", "inicio", "fim", "motivo", "requisicao"],
++  excecao: ["ed_ca_excecao", "empresa", "revisao", "dia", "tipo", "turnos", "motivo", "requisicao"],
++  trilha: ["ed_ca_trilha", "pagina"],
++  metricas: ["ed_ca_metricas", "inicio", "fim"]
++};
++
++const rpc = (nome, token, dados, apikey) => supabase("/rest/v1/rpc/" + nome, { token, dados, apikey });
++const codigos = { P0002: 404, "42501": 403, "23505": 409, "40001": 409, "40P01": 409,
++  "22023": 400, "22007": 400, "22P02": 400, "23514": 400, "23502": 400, "23503": 409 };
++
++async function retornar(res, resposta, previa = false) {
++  const corpo = await resposta.json();
++  if (resposta.ok) return res.status(200).json(corpo);
++  const status = codigos[corpo?.code] ?? resposta.status;
++  if (previa && (status === 403 || status === 404)) return res.status(404).json({ erro: "Prévia indisponível." });
++  return erroApi(res, status);
++}
++
++async function cidade(res, token, acao, dados) {
++  const { ibge, nome, alias, requisicao } = dados;
++  if (!Number.isInteger(ibge) || ibge < 1000000 || ibge > 9999999) return erroApi(res, 400);
++  if (acao === "criarCidade" && (!uuid.test(requisicao ?? "") ||
++      typeof alias !== "string" || alias.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(alias) ||
++      (nome !== null && (typeof nome !== "string" || nome.length > 100)))) return erroApi(res, 400);
++  const autorizado = await rpc("ed_ca_cidade_autor", token, {});
++  if (!autorizado.ok) return retornar(res, autorizado);
++  const municipio = await municipioIbge(ibge);
++  if (!municipio) return res.status(404).json({ erro: "Município não encontrado no IBGE." });
++  if (acao === "ibge") return res.status(200).json(municipio);
++  const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
++  if (!chave) return erroApi(res, 503);
++  const autor = await autorizado.json();
++  return retornar(res, await rpc("ed_servico_criar_cidade", "Bearer " + chave, {
++    p_autor: autor, p_ibge: ibge, p_uf: municipio.uf, p_nome_ibge: municipio.nome_ibge,
++    p_nome: nome, p_alias: alias, p_requisicao: requisicao
++  }, chave));
++}
++
++export default async function estacaoDelivery(req, res) {
++  res.setHeader("X-Robots-Tag", "noindex, nofollow");
++  if (!iniciar(req, res, ["POST"])) return;
++  const token = tokenDe(req);
++  if (!token) return erroApi(res, 401);
++  const { acao, dados } = req.body ?? {};
++  if (!dados || typeof dados !== "object" || Array.isArray(dados)) return erroApi(res, 400);
++  try {
++    if (acao === "ibge" || acao === "criarCidade") return await cidade(res, token, acao, dados);
++    if (!Object.hasOwn(operacoes, acao)) return erroApi(res, 400);
++    const [nome, ...campos] = operacoes[acao];
++    if (acao === "previa" && (typeof dados.token !== "string" || !/^[a-f0-9]{64}$/.test(dados.token)))
++      return res.status(404).json({ erro: "Prévia indisponível." });
++    const parametros = Object.fromEntries(campos.map(campo => ["p_" + campo, dados[campo] ?? null]));
++    if (acao === "agenda") parametros.p_central = true;
++    return await retornar(res, await rpc(nome, token, parametros), acao === "previa");
++  } catch {
++    return erroApi(res, 503);
++  }
++}
+diff --git a/central/lib/estacao-delivery-ibge.mjs b/central/lib/estacao-delivery-ibge.mjs
+new file mode 100644
+index 0000000..c2cd78b
+--- /dev/null
++++ b/central/lib/estacao-delivery-ibge.mjs
+@@ -0,0 +1,22 @@
++const origem = "https://servicodados.ibge.gov.br/api/v1/localidades/";
++const codigoIbge = /^[1-9]\d{6}$/;
++
++async function consultar(caminho) {
++  const resposta = await fetch(new URL(caminho, origem), {
++    signal: AbortSignal.timeout(6500), redirect: "error", cache: "no-store",
++    headers: { Accept: "application/json" }
++  });
++  if (resposta.status === 404) return null;
++  if (!resposta.ok) throw new Error("IBGE indisponível");
++  return resposta.json();
++}
++
++export async function municipioIbge(codigo) {
++  if (!codigoIbge.test(String(codigo))) return null;
++  const municipio = await consultar("municipios/" + codigo);
++  if (municipio?.id !== Number(codigo) || typeof municipio.nome !== "string") return null;
++  const prefixo = Math.trunc(Number(codigo) / 100000);
++  const uf = await consultar("estados/" + prefixo);
++  if (uf?.id !== prefixo || !/^[A-Z]{2}$/.test(uf.sigla)) throw new Error("UF indisponível no IBGE");
++  return { ibge: municipio.id, uf: uf.sigla, nome_ibge: municipio.nome };
++}
+diff --git a/central/public/estacao-delivery.css b/central/public/estacao-delivery.css
+new file mode 100644
+index 0000000..c3b2195
+--- /dev/null
++++ b/central/public/estacao-delivery.css
+@@ -0,0 +1,18 @@
++#estacao-delivery-ca .ed-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
++#estacao-delivery-ca .ed-bloco { margin-bottom: 1rem; }
++#estacao-delivery-ca .ed-grupo { border: 1px solid var(--borda, #d7dfe8); border-radius: .5rem; padding: .75rem; }
++#estacao-delivery-ca .ed-grupo summary { cursor: pointer; font-weight: 650; }
++#estacao-delivery-ca .ed-grupo > :not(summary) { margin-top: .75rem; }
++#estacao-delivery-ca .ed-form { align-items: start; margin: 0 0 1rem; }
++#estacao-delivery-ca .ed-form textarea { font: inherit; min-height: 4rem; }
++#estacao-delivery-ca .ed-estado:empty { display: none; }
++#estacao-delivery-ca .ed-tabela { max-width: 100%; overflow: auto; }
++#estacao-delivery-ca .ed-turnos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .75rem; }
++#estacao-delivery-ca .ed-dia { min-width: 0; display: grid; gap: .4rem; border: 1px solid var(--borda, #d7dfe8); border-radius: .5rem; }
++#estacao-delivery-ca .ed-dia input { min-width: 0; }
++#estacao-delivery-ca pre { white-space: pre-wrap; overflow-wrap: anywhere; }
++#estacao-delivery-ca li > button { margin: .25rem; }
++@media (max-width: 420px) {
++  #estacao-delivery-ca .ed-nav button { flex: 1 0 auto; }
++  #estacao-delivery-ca .ed-tabela .rotulo { display: inline-block; margin-inline-end: .35rem; }
++}
+diff --git a/central/public/estacao-delivery/dados/ca.mjs b/central/public/estacao-delivery/dados/ca.mjs
+new file mode 100644
+index 0000000..2f98b42
+--- /dev/null
++++ b/central/public/estacao-delivery/dados/ca.mjs
+@@ -0,0 +1,5 @@
++import { chamarCentral } from "../../dados/central.mjs";
++
++export function operar(acao, dados = {}) {
++  return chamarCentral("estacao-delivery", "POST", { acao, dados });
++}
+diff --git a/central/public/estacao-delivery/interface/agenda.mjs b/central/public/estacao-delivery/interface/agenda.mjs
+new file mode 100644
+index 0000000..d66ddb2
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/agenda.mjs
+@@ -0,0 +1,106 @@
++import { operar } from "../dados/ca.mjs";
++import { dias, hora, turno, dataUtc } from "../regras/horarios.mjs";
++import { bloco, formulario, grupo, node } from "./componentes.mjs";
++
++function intervalos(prefixo, valores = []) {
++  return [1, 2].flatMap(ordem => [
++    ["Início " + ordem, { nome: prefixo + "inicio" + ordem, tipo: "time", valor: hora(valores[ordem - 1]?.inicio) }],
++    ["Fim " + ordem, { nome: prefixo + "fim" + ordem, tipo: "time", valor: hora(valores[ordem - 1]?.fim) }]
++  ]);
++}
++
++function calcularTurnos(dados, prefixo) {
++  return [1, 2].flatMap(ordem => {
++    const janela = turno(dados[prefixo + "inicio" + ordem], dados[prefixo + "fim" + ordem]);
++    return janela ? [{ ...janela, ordem }] : [];
++  });
++}
++
++function semanal(loja, salvo) {
++  const a = loja.agenda;
++  const { form } = formulario([
++    ["Fuso IANA", { nome: "fuso", valor: a.fuso ?? "America/Sao_Paulo", required: "", maxlength: 80 }],
++    ["Mensagem de fechamento", { nome: "mensagem", valor: a.mensagem, maxlength: 240 }]
++  ], "Salvar agenda", async (dados, requisicao) => {
++    const turnos = dias.flatMap((_, i) => calcularTurnos(dados, i + "-").map(t => ({ ...t, dia_iso: i + 1 })));
++    await operar("agenda", { empresa: loja.id, revisao: a.revisao, fuso: dados.fuso,
++      mensagem: dados.mensagem.trim() || null, turnos, requisicao });
++    salvo("Agenda salva.");
++  });
++  const grade = node("div", null, { class: "ed-turnos" });
++  for (const [indice, dia] of dias.entries()) {
++    const field = node("fieldset", null, { class: "ed-dia" });
++    field.append(node("legend", dia));
++    const valores = [1, 2].map(ordem => a.turnos.find(t => t.dia_iso === indice + 1 && t.ordem === ordem));
++    for (const [texto, dados] of intervalos(indice + "-", valores)) {
++      const label = node("label", texto);
++      label.append(node("input", null, { name: dados.nome, type: "time", value: dados.valor }));
++      field.append(label);
++    }
++    grade.append(field);
++  }
++  form.lastElementChild.before(node("p", "Fim igual ou anterior ao início indica término no dia seguinte.", { class: "suave" }), grade);
++  return grupo("Agenda semanal", form);
++}
++
++function intervencao(loja, salvo) {
++  const a = loja.agenda;
++  const c = a.comando;
++  const vigente = c && Date.parse(c.inicio) <= Date.now() && Date.now() < Date.parse(c.fim);
++  const resumo = c ? "Último comando: " + c.modo + (vigente ? " · vigente" : " · fora da vigência") : "Modo automático";
++  const { form } = formulario([
++    ["Modo CA", { nome: "modo", opcoes: [["AUTO", "Automático"], ["ABERTO", "Aberto"], ["FECHADO", "Fechado"]], valor: c?.modo ?? "AUTO" }],
++    ["Início UTC", { nome: "inicio", tipo: "datetime-local", valor: dataUtc(c?.inicio) }],
++    ["Fim UTC", { nome: "fim", tipo: "datetime-local", valor: dataUtc(c?.fim) }],
++    ["Motivo", { nome: "motivo", required: "", maxlength: 240 }]
++  ], "Salvar comando", async (dados, requisicao) => {
++    if (dados.modo !== "AUTO" && (!dados.inicio || !dados.fim)) throw new Error("Informe início e fim da vigência UTC.");
++    await operar("comando", {
++      empresa: loja.id, revisao: a.revisao, modo: dados.modo,
++      inicio: dados.modo === "AUTO" ? null : dados.inicio + ":00Z",
++      fim: dados.modo === "AUTO" ? null : dados.fim + ":00Z", motivo: dados.motivo, requisicao
++    });
++    salvo("Comando CA salvo.");
++  });
++  return grupo("Intervenção CA", node("p", resumo, { class: "suave" }), form);
++}
++
++function excecoes(loja, salvo) {
++  const a = loja.agenda;
++  const { form } = formulario([
++    ["Data local da loja", { nome: "dia", tipo: "date", required: "" }],
++    ["Exceção", { nome: "tipo", opcoes: [["fechada", "Dia fechado"], ["turnos_especiais", "Horário especial"], ["remover", "Remover exceção"]] }],
++    ...intervalos("especial-"),
++    ["Motivo", { nome: "motivo", required: "", maxlength: 240 }]
++  ], "Salvar exceção", async (dados, requisicao) => {
++    const turnos = dados.tipo === "turnos_especiais" ? calcularTurnos(dados, "especial-") : [];
++    await operar("excecao", { empresa: loja.id, revisao: a.revisao, dia: dados.dia, tipo: dados.tipo,
++      turnos, motivo: dados.motivo, requisicao });
++    salvo("Exceção atualizada.");
++  });
++  const lista = node("ul");
++  for (const x of a.excecoes) {
++    const horarios = x.turnos.map(t => hora(t.inicio) + "–" + hora(t.fim)).join(" e ");
++    const editar = node("button", "Editar " + x.dia, { type: "button", class: "neutro" });
++    editar.onclick = () => {
++      form.elements.dia.value = x.dia;
++      form.elements.tipo.value = x.tipo;
++      form.elements.motivo.value = x.motivo;
++      for (const ordem of [1, 2]) {
++        form.elements["especial-inicio" + ordem].value = hora(x.turnos[ordem - 1]?.inicio);
++        form.elements["especial-fim" + ordem].value = hora(x.turnos[ordem - 1]?.fim);
++      }
++      form.elements.dia.focus();
++    };
++    const item = node("li");
++    item.append(node("span", x.dia + " · " + (horarios || "Fechada") + " · " + x.motivo), editar);
++    lista.append(item);
++  }
++  return grupo("Exceções de data", lista, form);
++}
++
++export function agenda(loja, salvo) {
++  return bloco("Agenda", semanal(loja, salvo), ...(!loja.agenda.revisao
++    ? [node("p", "Salve a agenda-base para configurar intervenções e exceções.", { class: "suave" })]
++    : [intervencao(loja, salvo), excecoes(loja, salvo)]));
++}
+diff --git a/central/public/estacao-delivery/interface/cidades.mjs b/central/public/estacao-delivery/interface/cidades.mjs
+new file mode 100644
+index 0000000..bb12e61
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/cidades.mjs
+@@ -0,0 +1,63 @@
++import { operar } from "../dados/ca.mjs";
++import { bloco, botao, formulario, grupo, node } from "./componentes.mjs";
++
++export const estados = [["rascunho", "Rascunho"], ["habilitada", "Habilitada"], ["arquivada", "Arquivada"]];
++const nome = valor => ({ nome: "nome", valor, maxlength: 100 });
++
++function cadastro(ctx) {
++  const painel = formulario([
++    ["Código do município no IBGE", { nome: "ibge", inputmode: "numeric", pattern: "[1-9][0-9]{6}", required: "" }],
++    ["Nome de exibição", nome()],
++    ["Alias da cidade", { nome: "alias", pattern: "[a-z0-9]+(?:-[a-z0-9]+)*", maxlength: 63, required: "" }]
++  ], "Criar cidade", async (dados, requisicao) => {
++    await operar("criarCidade", { ...dados, ibge: Number(dados.ibge), nome: dados.nome.trim() || null, requisicao });
++    ctx.voltar(cidades, "Cidade criada em rascunho.");
++  });
++  painel.form.elements.nome.disabled = true;
++  painel.form.elements.alias.disabled = true;
++  painel.submit.disabled = true;
++  const info = node("p", "", { role: "status", class: "suave" });
++  const consulta = botao("Consultar IBGE", async () => {
++    const codigo = painel.form.elements.ibge.value.trim();
++    if (!painel.form.elements.ibge.reportValidity()) return;
++    consulta.disabled = true;
++    try {
++      const municipio = await operar("ibge", { ibge: Number(codigo) });
++      if (codigo !== painel.form.elements.ibge.value.trim()) return;
++      info.textContent = municipio.nome_ibge + " · " + municipio.uf;
++      painel.form.elements.nome.value = municipio.nome_ibge;
++      painel.form.elements.nome.disabled = painel.form.elements.alias.disabled = painel.submit.disabled = false;
++    } catch (erro) {
++      info.textContent = erro.message;
++    } finally {
++      consulta.disabled = false;
++    }
++  });
++  painel.form.elements.ibge.oninput = () => {
++    info.textContent = "";
++    painel.form.elements.nome.disabled = painel.form.elements.alias.disabled = painel.submit.disabled = true;
++  };
++  painel.form.elements.ibge.closest("label").after(consulta, info);
++  return grupo("Nova cidade", painel.form);
++}
++
++export async function cidades(ctx) {
++  const lista = await operar("cidades");
++  const editar = ctx.tem("ed.cidade.gerir");
++  const itens = lista.map(c => {
++    const estado = estados.find(([id]) => id === c.estado)?.[1];
++    const titulo = c.nome_exibicao + " · " + estado;
++    const detalhes = node("p", [c.nome_ibge ?? c.nome_exibicao, c.uf, c.municipio_ibge, c.alias].filter(Boolean).join(" · "), { class: "suave" });
++    if (!editar) return grupo(titulo, detalhes);
++    const { form } = formulario([
++      ["Nome de exibição", { ...nome(c.nome_exibicao), required: "" }],
++      ["Estado", { nome: "estado", opcoes: estados, valor: c.estado }]
++    ], "Salvar cidade", async (dados, requisicao) => {
++      await operar("editarCidade", { ...dados, cidade: c.id, revisao: c.revisao, requisicao });
++      ctx.voltar(cidades, "Cidade atualizada.");
++    });
++    return grupo(titulo, detalhes, form);
++  });
++  return bloco("Cidades", ...[editar && cadastro(ctx), ...itens,
++    !lista.length && node("p", "Nenhuma cidade habilitada para administração.", { class: "suave" })].filter(Boolean));
++}
+diff --git a/central/public/estacao-delivery/interface/componentes.mjs b/central/public/estacao-delivery/interface/componentes.mjs
+new file mode 100644
+index 0000000..9626b59
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/componentes.mjs
+@@ -0,0 +1,98 @@
++export function node(tag, texto, atributos = {}) {
++  const elemento = document.createElement(tag);
++  if (texto !== null && texto !== undefined) elemento.textContent = texto;
++  for (const [chave, valor] of Object.entries(atributos)) {
++    if (valor !== undefined && valor !== null) elemento.setAttribute(chave, valor);
++  }
++  return elemento;
++}
++
++export function botao(rotulo, acao, classe = "neutro") {
++  const b = node("button", rotulo, { type: "button", class: classe });
++  b.onclick = acao;
++  return b;
++}
++
++export function bloco(titulo, ...filhos) {
++  const seção = node("section", null, { class: "painel conteudo campos ed-bloco" });
++  seção.append(node("h2", titulo), ...filhos);
++  return seção;
++}
++
++export function grupo(titulo, ...filhos) {
++  const detalhes = node("details", null, { class: "ed-grupo" });
++  detalhes.append(node("summary", titulo), ...filhos);
++  return detalhes;
++}
++
++function controle(campo) {
++  const { nome, tipo = "text", valor, opcoes, ...atributos } = campo;
++  const c = node(opcoes ? "select" : tipo === "textarea" ? "textarea" : "input", null, {
++    name: nome, ...(!opcoes && tipo !== "textarea" && { type: tipo }), ...atributos
++  });
++  if (opcoes) c.append(...opcoes.map(([id, texto]) => new Option(texto, id)));
++  if (tipo === "checkbox") c.checked = Boolean(valor);
++  else if (valor !== undefined && valor !== null) c.value = valor;
++  return c;
++}
++
++export function formulario(campos, rotulo, enviar) {
++  const form = node("form", null, { class: "campos ed-form" });
++  for (const [rotuloCampo, config] of campos) {
++    const label = node("label", rotuloCampo);
++    label.append(controle(config));
++    form.append(label);
++  }
++  const status = node("p", "", { role: "status", class: "ed-estado" });
++  const submit = node("button", rotulo, { type: "submit" });
++  form.append(status, submit);
++  let tentativa;
++  form.onsubmit = async evento => {
++    evento.preventDefault();
++    if (submit.disabled) return;
++    const dados = Object.fromEntries(new FormData(form));
++    const chave = JSON.stringify(dados);
++    if (!tentativa || tentativa.chave !== chave) tentativa = { chave, id: crypto.randomUUID() };
++    status.textContent = "Salvando…";
++    submit.disabled = true;
++    try {
++      await enviar(dados, tentativa.id);
++      tentativa = undefined;
++      if (form.isConnected) status.textContent = "Salvo.";
++    } catch (erro) {
++      status.textContent = erro.message;
++    } finally {
++      submit.disabled = false;
++    }
++  };
++  return { form, status, submit };
++}
++
++export function tabela(colunas, linhas, vazio) {
++  if (!linhas.length) return node("p", vazio, { class: "suave" });
++  const tabela = node("table");
++  const títulos = tabela.createTHead().insertRow();
++  títulos.append(...colunas.map(nome => node("th", nome, { scope: "col" })));
++  const corpo = tabela.createTBody();
++  for (const linha of linhas) {
++    const tr = corpo.insertRow();
++    linha.forEach((valor, i) => {
++      const td = tr.insertCell();
++      td.append(node("span", colunas[i], { class: "rotulo", "aria-hidden": "true" }),
++        valor instanceof Node ? valor : node("span", valor ?? "—"));
++    });
++  }
++  const rolagem = node("div", null, { class: "ed-tabela", tabindex: "0", "aria-label": colunas.join(", ") });
++  rolagem.append(tabela);
++  return rolagem;
++}
++
++export function paginacao(pagina, mais, carregar) {
++  const nav = node("nav", null, { class: "paginacao", "aria-label": "Navegar pelas páginas" });
++  const anterior = botao("Anterior", () => carregar(pagina - 1));
++  anterior.disabled = pagina <= 1;
++  const proxima = botao("Próxima", () => carregar(pagina + 1));
++  proxima.disabled = !mais;
++  nav.append(anterior, node("span", "Página " + pagina), proxima);
++  return nav;
++}
+diff --git a/central/public/estacao-delivery/interface/leituras.mjs b/central/public/estacao-delivery/interface/leituras.mjs
+new file mode 100644
+index 0000000..c355cfc
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/leituras.mjs
+@@ -0,0 +1,41 @@
++import { operar } from "../dados/ca.mjs";
++import { bloco, formulario, grupo, node, paginacao, tabela } from "./componentes.mjs";
++
++const rotulos = {
++  "ed.cidade.criar": "Criar cidade", "ed.cidade.editar": "Editar cidade", "ed.vinculo.salvar": "Salvar vínculo",
++  "ed.retirada.configurar": "Configurar retirada", "ed.ficha.aprovar": "Aprovar ficha", "ed.ficha.reprovar": "Reprovar ficha",
++  "ed.preview.emitir": "Emitir prévia", "ed.publicacao.alterar": "Alterar publicação", "ed.agenda.salvar": "Salvar agenda",
++  "ed.agenda.comando": "Comando CA", "ed.agenda.excecao": "Exceção de agenda"
++};
++
++function registrarDetalhe(a) {
++  const pre = node("pre", JSON.stringify({ alvo: a.alvo, antes: a.antes, depois: a.depois }, null, 2));
++  return grupo("Ver mudança", pre);
++}
++
++export async function trilha(ctx, pagina = 1) {
++  const eventos = await operar("trilha", { pagina });
++  return bloco("Auditoria da ED", tabela(["Data e hora", "Ação", "Autor", "Motivo", "Alteração"],
++    eventos.slice(0, 25).map(a => [
++      new Date(a.ocorrido_em).toLocaleString("pt-BR"), rotulos[a.acao] ?? a.acao, a.autor, a.motivo, registrarDetalhe(a)
++    ]), "Nenhuma ação registrada."), paginacao(pagina, eventos.length > 25, p => ctx.voltar(c => trilha(c, p))));
++}
++
++export async function metricas(ctx, filtro) {
++  const hoje = new Date();
++  const inicio = new Date(hoje.getTime() - 6 * 86400000);
++  const valores = filtro ?? { inicio: inicio.toISOString().slice(0, 10), fim: hoje.toISOString().slice(0, 10) };
++  const linhas = await operar("metricas", valores);
++  const { form } = formulario([
++    ["Início UTC", { nome: "inicio", tipo: "date", valor: valores.inicio, required: "" }],
++    ["Fim UTC", { nome: "fim", tipo: "date", valor: valores.fim, required: "" }]
++  ], "Consultar", (dados) => {
++    const dias = (Date.parse(dados.fim) - Date.parse(dados.inicio)) / 86400000;
++    if (!Number.isFinite(dias) || dias < 0 || dias > 30) throw new Error("Informe um período de até 31 dias.");
++    ctx.voltar(c => metricas(c, dados));
++  });
++  const nomeOrigem = { vitrine: "Vitrine", direto: "Link direto" };
++  return bloco("Métricas da ED", form, tabela(["Dia UTC", "Cidade", "Loja", "Evento", "Origem", "Total"],
++    linhas.map(m => [m.dia, m.cidade, m.loja, m.evento === "visita_cidade" ? "Visita" : "Chegada ao cardápio",
++      nomeOrigem[m.origem] ?? "—", Number(m.contador).toLocaleString("pt-BR")]), "Nenhuma métrica no período."));
++}
+diff --git a/central/public/estacao-delivery/interface/lojas.mjs b/central/public/estacao-delivery/interface/lojas.mjs
+new file mode 100644
+index 0000000..8c6b381
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/lojas.mjs
+@@ -0,0 +1,91 @@
++import { operar } from "../dados/ca.mjs";
++import { agenda } from "./agenda.mjs";
++import { bloco, botao, formulario, grupo, node, paginacao, tabela } from "./componentes.mjs";
++
++function associar(ctx, loja, lista) {
++  const eleicoes = [["", "Selecione"], ...lista.filter(c => c.estado !== "arquivada").map(c => [c.id, c.nome_exibicao])];
++  const { form } = formulario([
++    ["Cidade da loja", { nome: "cidade", opcoes: eleicoes, valor: loja.cidade_id, required: "" }],
++    ["Setor (opcional)", { nome: "setor", valor: loja.setor, pattern: "[a-z0-9]+(?:-[a-z0-9]+)*", maxlength: 63 }],
++    ["Slug público", { nome: "slug", valor: loja.slug, pattern: "[a-z0-9]+(?:-[a-z0-9]+)*", maxlength: 63, required: "" }]
++  ], "Salvar vínculo", async (dados, requisicao) => {
++    await operar("vincular", { empresa: loja.empresa_id, origem: loja.cidade_id, cidade: dados.cidade,
++      setor: dados.setor || null, slug: dados.slug, revisao: loja.revisao, requisicao });
++    ctx.voltar(c => detalhe(c, { ...loja, cidade_id: dados.cidade }), "Vínculo salvo.");
++  });
++  return grupo("Vínculo da loja", form);
++}
++
++function retirada(loja, salvo) {
++  const r = loja.retirada;
++  const { form } = formulario([
++    ["Endereço de retirada", { nome: "endereco", valor: r.endereco, required: "", minlength: 8, maxlength: 300 }],
++    ["Verifiquei o endereço com o estabelecimento", { nome: "validado", tipo: "checkbox", required: "" }]
++  ], "Salvar endereço validado", async (dados, requisicao) => {
++    await operar("retirada", { empresa: loja.id, revisao: r.revisao, habilitar: r.habilitada,
++      endereco_validado: dados.endereco.trim(), requisicao });
++    salvo("Endereço validado.");
++  });
++  const ajuste = formulario([], r.habilitada ? "Desabilitar retirada" : "Habilitar retirada", async (_, requisicao) => {
++    await operar("retirada", { empresa: loja.id, revisao: r.revisao, habilitar: !r.habilitada,
++      endereco_validado: null, requisicao });
++    salvo(r.habilitada ? "Retirada desabilitada." : "Retirada habilitada.");
++  });
++  ajuste.submit.disabled = !r.endereco && !r.habilitada;
++  return grupo("Retirada", node("p", r.habilitada ? "Retirada habilitada." : "Entrega por padrão."),
++    !r.endereco ? node("p", "Valide o endereço para habilitar a retirada.", { class: "suave" }) :
++      node("p", "Endereço validado em " + new Date(r.validado_em).toLocaleDateString("pt-BR"), { class: "suave" }),
++    form, ajuste.form);
++}
++
++function publicacao(loja, salvo) {
++  const p = loja.publicacao;
++  if (!p.ficha) return grupo("Publicação", node("p", "Aguardando aprovação da ficha."));
++  const suspensa = ["bloqueada_total", "bloqueada_parcial"].includes(loja.licenca);
++  const estado = p.estado === "publicada" ? "despublicada" : "publicada";
++  const { form, submit } = formulario([
++    ["Motivo", { nome: "motivo", required: "", maxlength: 240 }]
++  ], estado === "publicada" ? "Publicar na ED" : "Despublicar da ED", async (dados, requisicao) => {
++    await operar("publicar", { empresa: loja.id, revisao: p.revisao, estado, motivo: dados.motivo, requisicao });
++    salvo("Publicação atualizada.");
++  });
++  submit.disabled = estado === "publicada" && !p.valida;
++  return grupo("Publicação", node("p", p.estado === "publicada" ? "Publicada na ED." : "Despublicada da ED."),
++    ...(suspensa ? [node("p", "Licenciamento suspenso. A loja fica indisponível na ED.")] : []),
++    ...(!p.valida ? [node("p", "O endereço atual precisa de nova aprovação.", { class: "suave" })] : []), form);
++}
++
++async function detalhe(ctx, registro) {
++  const voltar = botao("Voltar às lojas", () => ctx.voltar(lojas));
++  const detalheAtual = c => detalhe(c, registro);
++  const salvo = aviso => ctx.voltar(detalheAtual, aviso);
++  if (!registro.cidade_id) {
++    const lista = await operar("cidades");
++    return bloco(registro.nome, voltar, associar(ctx, registro, lista));
++  }
++  const dados = await operar("loja", { empresa: registro.empresa_id, cidade: registro.cidade_id });
++  const lista = ctx.tem("ed.vinculo.gerir") ? await operar("cidades") : [];
++  const licenca = ["bloqueada_total", "bloqueada_parcial"].includes(dados.licenca)
++    ? "Suspensa no licenciamento" : "Sem suspensão no licenciamento";
++  const secoes = [voltar, node("p", licenca, { class: "suave" })];
++  if (ctx.tem("ed.vinculo.gerir")) secoes.push(associar(ctx, { ...registro, setor: dados.setor, slug: dados.slug, revisao: dados.vinculo }, lista));
++  if (dados.retirada && ctx.tem("ed.retirada.gerir")) secoes.push(retirada(dados, salvo));
++  if (dados.publicacao && ctx.tem("ed.publicacao.gerir")) secoes.push(publicacao(dados, salvo));
++  if (dados.agenda && ctx.tem("ed.agenda.intervir")) secoes.push(agenda(dados, salvo));
++  return bloco(dados.nome, ...secoes);
++}
++
++export async function lojas(ctx, filtro = { busca: "", cidade: null, pagina: 1 }) {
++  const [lista, cidades] = await Promise.all([operar("lojas", filtro), operar("cidades")]);
++  const buscar = formulario([
++    ["Buscar estabelecimento", { nome: "busca", tipo: "search", maxlength: 100, valor: filtro.busca }],
++    ["Cidade", { nome: "cidade", opcoes: [["", "Todas"], ...cidades.map(c => [c.id, c.nome_exibicao])], valor: filtro.cidade }]
++  ], "Buscar", dados => ctx.voltar(c => lojas(c, { busca: dados.busca, cidade: dados.cidade || null, pagina: 1 })));
++  const nomes = new Map(cidades.map(c => [c.id, c.nome_exibicao]));
++  return bloco("Estabelecimentos", buscar.form, tabela(["Loja", "Cidade", "Caminho", "Ação"], lista.slice(0, 25).map(loja => [
++    loja.nome, nomes.get(loja.cidade_id) ?? "Sem vínculo",
++    loja.slug ? "/" + [loja.setor, loja.slug].filter(Boolean).join("/") : "—",
++    botao("Abrir " + loja.nome, () => ctx.voltar(c => detalhe(c, loja)))
++  ]), "Nenhum estabelecimento encontrado."), paginacao(filtro.pagina, lista.length > 25,
++    pagina => ctx.voltar(c => lojas(c, { ...filtro, pagina }))));
++}
+diff --git a/central/public/estacao-delivery/interface/moderacao.mjs b/central/public/estacao-delivery/interface/moderacao.mjs
+new file mode 100644
+index 0000000..3bbbad6
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/moderacao.mjs
+@@ -0,0 +1,43 @@
++import { operar } from "../dados/ca.mjs";
++import { bloco, botao, formulario, node, paginacao, tabela } from "./componentes.mjs";
++
++export async function fichas(ctx, filtro = { cidade: null, pagina: 1 }) {
++  const [lista, cidades] = await Promise.all([operar("envios", filtro), operar("cidades")]);
++  const { form } = formulario([
++    ["Cidade", { nome: "cidade", opcoes: [["", "Todas"], ...cidades.map(c => [c.id, c.nome_exibicao])], valor: filtro.cidade }]
++  ], "Filtrar", dados => ctx.voltar(c => fichas(c, { cidade: dados.cidade || null, pagina: 1 })));
++  return bloco("Fichas enviadas", form, tabela(["Loja", "Cidade", "Segmento", "Revisão", "Ação"],
++    lista.slice(0, 25).map(linha => [linha.nome, linha.cidade, linha.segmento, linha.ficha,
++      botao("Abrir prévia", async evento => {
++        const b = evento.currentTarget;
++        b.disabled = true;
++        try {
++          const token = await operar("emitirPrevia", { empresa: linha.empresa_id, ficha: linha.ficha });
++          ctx.irPrevia(token);
++        } catch (erro) {
++          ctx.aviso(erro.message);
++        } finally {
++          b.disabled = false;
++        }
++      })]), "Nenhuma ficha enviada."), paginacao(filtro.pagina, lista.length > 25,
++    pagina => ctx.voltar(c => fichas(c, { ...filtro, pagina }))));
++}
++
++export async function previa(ctx, token) {
++  const dados = await operar("previa", { token });
++  const alvo = { empresa: dados.empresa, ficha: dados.ficha, publicacao: dados.publicacao };
++  const aprovar = formulario([], "Aprovar e publicar", async (_, requisicao) => {
++    await operar("aprovar", { ...alvo, requisicao });
++    ctx.sairPrevia("Ficha aprovada para publicação.");
++  });
++  const reprovar = formulario([
++    ["Motivo da reprovação", { nome: "motivo", tipo: "textarea", required: "", maxlength: 240 }]
++  ], "Reprovar ficha", async (valores, requisicao) => {
++    await operar("reprovar", { ...alvo, motivo: valores.motivo, requisicao });
++    ctx.sairPrevia("Ficha reprovada.");
++  });
++  const recibo = node("p", "Revisão " + dados.ficha + " · expira às " +
++    new Date(dados.expira_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), { class: "suave" });
++  return bloco("Prévia da ficha", node("h3", dados.nome), node("p", dados.segmento), recibo,
++    botao("Voltar às fichas", () => ctx.sairPrevia()), aprovar.form, reprovar.form);
++}
+diff --git a/central/public/estacao-delivery/interface/painel.mjs b/central/public/estacao-delivery/interface/painel.mjs
+new file mode 100644
+index 0000000..4bce7c9
+--- /dev/null
++++ b/central/public/estacao-delivery/interface/painel.mjs
+@@ -0,0 +1,129 @@
++import { operar } from "../dados/ca.mjs";
++import { botao, node } from "./componentes.mjs";
++import { cidades } from "./cidades.mjs";
++import { lojas } from "./lojas.mjs";
++import { fichas, previa } from "./moderacao.mjs";
++import { trilha, metricas } from "./leituras.mjs";
++
++const caminhoPrevia = "/estacao-delivery/previa";
++const areas = [
++  ["Cidades", cidades, ["ed.cidade.gerir", "ed.vinculo.gerir", "ed.ficha.revisar"]],
++  ["Lojas", lojas, ["ed.vinculo.gerir", "ed.retirada.gerir", "ed.publicacao.gerir", "ed.agenda.intervir"]],
++  ["Fichas", fichas, ["ed.ficha.revisar"]],
++  ["Auditoria ED", trilha, ["ed.auditoria.ler"]],
++  ["Métricas", metricas, ["ed.metricas.ler"]]
++];
++
++function tokenDaRota() {
++  if (location.pathname !== caminhoPrevia) return null;
++  return new URLSearchParams(location.hash.slice(1)).get("token");
++}
++
++export function painelEd(aoAbrir, sair) {
++  const raiz = node("section", null, { id: "estacao-delivery-ca", "aria-label": "Estação Delivery", hidden: "" });
++  const nav = node("button", "Estação Delivery", { id: "nav-estacao-delivery", type: "button", hidden: "" });
++  document.getElementById("nav-auditoria").after(nav);
++  document.querySelector("main").append(raiz);
++  let capacidades = new Set();
++  let sessao = 0;
++  let tela = 0;
++
++  function limparRota() {
++    if (location.pathname === caminhoPrevia) history.replaceState(null, "", "/");
++  }
++
++  function fechar() {
++    tela++;
++    raiz.hidden = true;
++    raiz.replaceChildren();
++    nav.removeAttribute("aria-current");
++    limparRota();
++  }
++
++  function renderizar(carregar, aviso = "") {
++    const vez = ++tela;
++    const visiveis = areas.filter(([, , codigos]) => codigos.some(c => capacidades.has(c)));
++    const cabecalho = node("div", null, { class: "hero" });
++    const titulo = node("h1", "Estação Delivery", { tabindex: "-1" });
++    cabecalho.append(titulo);
++    const ferramentas = node("nav", null, { class: "ed-nav", "aria-label": "Operações da Estação Delivery" });
++    for (const [rotulo, area] of visiveis) ferramentas.append(botao(rotulo, () => {
++      limparRota();
++      renderizar(area);
++    }));
++    const status = node("p", aviso || "Carregando…", { role: "status" });
++    raiz.replaceChildren(cabecalho, ferramentas, status);
++    titulo.focus();
++    const ctx = {
++      tem: codigo => capacidades.has(codigo),
++      voltar: (area, mensagem) => { if (vez === tela) renderizar(area, mensagem); },
++      aviso: mensagem => { if (vez === tela) status.textContent = mensagem; },
++      irPrevia: token => {
++        if (vez !== tela) return;
++        history.pushState(null, "", caminhoPrevia + "#token=" + encodeURIComponent(token));
++        renderizar(c => previa(c, token));
++      },
++      sairPrevia: mensagem => {
++        if (vez !== tela) return;
++        limparRota();
++        renderizar(fichas, mensagem);
++      }
++    };
++    Promise.resolve().then(() => carregar(ctx)).then(conteudo => {
++      if (vez !== tela) return;
++      status.textContent = aviso;
++      raiz.append(conteudo);
++    }).catch(erro => {
++      if (vez !== tela) return;
++      if (erro.status === 401) sair();
++      else status.textContent = erro.message;
++    });
++  }
++
++  function abrir(token = null) {
++    if (nav.hidden) return;
++    if (!document.getElementById("estacao-delivery-css")) document.head.append(node("link", null, {
++      id: "estacao-delivery-css", rel: "stylesheet", href: "/estacao-delivery.css"
++    }));
++    aoAbrir();
++    raiz.hidden = false;
++    nav.setAttribute("aria-current", "page");
++    const primeira = areas.find(([, , codigos]) => codigos.some(c => capacidades.has(c)));
++    if (token && capacidades.has("ed.ficha.revisar")) renderizar(c => previa(c, token));
++    else if (primeira) {
++      const linkIndisponivel = location.pathname === caminhoPrevia;
++      limparRota();
++      renderizar(primeira[1], linkIndisponivel ? "Prévia indisponível." : "");
++    }
++  }
++
++  nav.onclick = () => abrir();
++  window.addEventListener("popstate", () => {
++    if (nav.hidden) return;
++    if (location.pathname === caminhoPrevia) abrir(tokenDaRota());
++    else if (!raiz.hidden && capacidades.has("ed.ficha.revisar")) renderizar(fichas);
++  });
++  return {
++    fechar,
++    async verificar() {
++      const vez = ++sessao;
++      try {
++        const contexto = await operar("contexto");
++        if (vez !== sessao) return;
++        capacidades = new Set(contexto.capacidades);
++        nav.hidden = !contexto.ativa;
++        if (contexto.ativa && location.pathname === caminhoPrevia) abrir(tokenDaRota());
++        else if (location.pathname === caminhoPrevia) limparRota();
++      } catch {
++        // A área existente continua disponível se a extensão estiver ausente.
++        if (vez === sessao) { nav.hidden = true; limparRota(); }
++      }
++    },
++    encerrar() {
++      sessao++;
++      capacidades = new Set();
++      nav.hidden = true;
++      fechar();
++    }
++  };
++}
+diff --git a/central/public/estacao-delivery/regras/horarios.mjs b/central/public/estacao-delivery/regras/horarios.mjs
+new file mode 100644
+index 0000000..3a8ed16
+--- /dev/null
++++ b/central/public/estacao-delivery/regras/horarios.mjs
+@@ -0,0 +1,19 @@
++export const dias = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira",
++  "Sexta-feira", "Sábado", "Domingo"];
++
++export function hora(minutos) {
++  if (minutos === null || minutos === undefined) return "";
++  const dia = minutos % 1440;
++  return [Math.floor(dia / 60), dia % 60].map(n => String(n).padStart(2, "0")).join(":");
++}
++
++export function turno(inicio, fim) {
++  if (!inicio && !fim) return null;
++  if (!inicio || !fim) throw new Error("Preencha início e fim de cada turno.");
++  const minutos = valor => valor.split(":").map(Number).reduce((h, m) => h * 60 + m);
++  const a = minutos(inicio);
++  const b = minutos(fim);
++  return { inicio: a, fim: b <= a ? b + 1440 : b };
++}
++
++export const dataUtc = data => data ? new Date(data).toISOString().slice(0, 16) : "";
+diff --git a/supabase/migrations/20261203104501_ed_ca_controle.sql b/supabase/migrations/20261203104501_ed_ca_controle.sql
+new file mode 100644
+index 0000000..cf58d9f
+--- /dev/null
++++ b/supabase/migrations/20261203104501_ed_ca_controle.sql
+@@ -0,0 +1,85 @@
++-- Habilitação da área administrativa e auditoria compartilhada pelas operações ED.
++begin;
++create table ed_privado.ca_controle (
++  unica boolean primary key default true check (unica),
++  ed_ca boolean not null default false
++);
++alter table ed_privado.ca_controle enable row level security;
++revoke all on ed_privado.ca_controle from public,anon,authenticated,service_role;
++
++create function ed_privado.ca_ativa()
++returns boolean language sql stable set search_path='' as $$
++  select coalesce((select ed_ca from ed_privado.ca_controle where unica),false)
++$$;
++
++-- Preserva a regra de precedência e fecha também as RPCs da Fase 1 quando a CA está desligada.
++alter function ed_privado.flag_ativa(uuid,text) rename to flag_por_escopo;
++create function ed_privado.flag_ativa(p_empresa uuid,p_flag text)
++returns boolean language sql stable set search_path='' as $$
++  select (p_flag <> 'ed_ca' or ed_privado.ca_ativa()) and ed_privado.flag_por_escopo(p_empresa,p_flag)
++$$;
++
++create function ed_privado.ca_cidade_ativa(p_cidade uuid)
++returns boolean language sql stable set search_path='' as $$
++  select coalesce((select ed_ca from ed_privado.rollout where cidade_id=p_cidade),false)
++$$;
++
++create function ed_privado.ca_autor(p_capacidade text,p_empresa uuid default null)
++returns uuid language plpgsql stable set search_path='' as $$
++declare autor uuid := painel_privado.central_autor(p_capacidade);
++begin
++  if not ed_privado.ca_ativa()
++    or (p_empresa is not null and not ed_privado.flag_ativa(p_empresa,'ed_ca')) then
++    raise insufficient_privilege;
++  end if;
++  return autor;
++end
++$$;
++
++create function public.ed_ca_contexto()
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare capacidades jsonb;
++begin
++  perform painel_privado.central_autor('central.sessao');
++  select coalesce(jsonb_agg(v order by v),'[]'::jsonb) into capacidades
++  from jsonb_array_elements_text(public.painel_contexto_sessao(null)->'capacidades') v
++  where v in ('ed.cidade.gerir','ed.vinculo.gerir','ed.ficha.revisar','ed.publicacao.gerir',
++    'ed.agenda.intervir','ed.auditoria.ler','ed.metricas.ler','ed.retirada.gerir');
++  return jsonb_build_object('ativa',ed_privado.ca_ativa() and jsonb_array_length(capacidades)>0,
++    'capacidades',case when ed_privado.ca_ativa() then capacidades else '[]'::jsonb end);
++end
++$$;
++
++create function ed_privado.ca_impressao(p_dados jsonb)
++returns text language sql immutable set search_path='' as $$
++  select encode(sha256(convert_to(p_dados::text,'UTF8')),'hex')
++$$;
++
++create function ed_privado.ca_replay(p_autor uuid,p_acao text,p_requisicao uuid,p_dados jsonb)
++returns jsonb language plpgsql set search_path='' as $$
++declare evento painel_privado.auditoria;
++begin
++  if p_requisicao is null then raise invalid_parameter_value; end if;
++  perform pg_advisory_xact_lock(hashtextextended(p_acao || p_requisicao::text,44102));
++  select * into evento from painel_privado.auditoria where acao=p_acao and requisicao_id=p_requisicao;
++  if not found then return null; end if;
++  if evento.autor_id <> p_autor or evento.depois->>'impressao' is distinct from ed_privado.ca_impressao(p_dados)
++    then raise unique_violation using message='Requisição já utilizada'; end if;
++  return evento.depois-'impressao';
++end
++$$;
++
++create function ed_privado.ca_auditar(p_autor uuid,p_acao text,p_entidade text,p_alvo uuid,p_antes jsonb,
++  p_depois jsonb,p_motivo text,p_requisicao uuid,p_dados jsonb)
++returns jsonb language plpgsql set search_path='' as $$
++begin
++  insert into painel_privado.auditoria(autor_id,escopo,acao,entidade,entidade_id,antes,depois,motivo,requisicao_id)
++    values(p_autor,'plataforma',p_acao,p_entidade,p_alvo::text,p_antes,
++      p_depois||jsonb_build_object('impressao',ed_privado.ca_impressao(p_dados)),p_motivo,p_requisicao);
++  return p_depois;
++end
++$$;
++revoke all on all functions in schema ed_privado from public,anon,authenticated,service_role;
++revoke all on function public.ed_ca_contexto() from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_contexto() to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203104502_ed_ca_cidades.sql b/supabase/migrations/20261203104502_ed_ca_cidades.sql
+new file mode 100644
+index 0000000..b8e96a1
+--- /dev/null
++++ b/supabase/migrations/20261203104502_ed_ca_cidades.sql
+@@ -0,0 +1,81 @@
++-- Cadastro de município verificado pelo gateway CA e edição com revisão.
++begin;
++alter table ed_privado.cidades add column nome_ibge text
++  check (char_length(btrim(nome_ibge)) between 1 and 100);
++
++create function public.ed_ca_cidade_autor()
++returns uuid language sql stable security definer set search_path='' as $$
++  select ed_privado.ca_autor('ed.cidade.gerir')
++$$;
++
++create function public.ed_ca_cidades()
++returns table(id uuid,municipio_ibge integer,uf text,nome_exibicao text,nome_ibge text,estado text,alias text,revisao bigint)
++language plpgsql stable security definer set search_path='' as $$
++begin
++  if not (public.ed_ca_contexto()->>'ativa')::boolean then raise insufficient_privilege; end if;
++  return query select c.id,c.municipio_ibge,c.uf,c.nome_exibicao,c.nome_ibge,c.estado,a.alias::text,c.revisao
++    from ed_privado.cidades c join ed_privado.rollout r on r.cidade_id=c.id and r.ed_ca
++    left join ed_privado.aliases_cidade a on a.cidade_id=c.id and a.estado='canonico'
++    order by c.nome_exibicao,c.id;
++end
++$$;
++
++create function public.ed_servico_criar_cidade(p_autor uuid,p_ibge integer,p_uf text,p_nome_ibge text,
++  p_nome text,p_alias text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  acao constant text := 'ed.cidade.criar';
++  dados jsonb := jsonb_build_array(p_ibge,p_uf,p_nome_ibge,p_nome,p_alias);
++  retorno jsonb;
++  alvo uuid;
++begin
++  if not ed_privado.ca_ativa() or not exists (
++    select 1 from painel_privado.vinculos_centrais vc
++    join painel_privado.capacidades_por_papel cp on cp.papel=vc.papel
++    where vc.usuario_id=p_autor and cp.capacidade='ed.cidade.gerir'
++  ) then raise insufficient_privilege; end if;
++  if p_nome_ibge is null or p_alias is null or char_length(p_alias)>63 then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(p_autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  insert into ed_privado.cidades(municipio_ibge,uf,nome_exibicao,nome_ibge)
++    values(p_ibge,p_uf,btrim(coalesce(nullif(btrim(p_nome),''),p_nome_ibge)),btrim(p_nome_ibge))
++    returning id into alvo;
++  insert into ed_privado.aliases_cidade(alias,cidade_id,estado) values(p_alias,alvo,'canonico');
++  insert into ed_privado.rollout(cidade_id,ed_ca) values(alvo,true);
++  return ed_privado.ca_auditar(p_autor,acao,'cidade',alvo,null,
++    jsonb_build_object('id',alvo,'ibge',p_ibge,'uf',p_uf,'alias',p_alias,'estado','rascunho'),null,p_requisicao,dados);
++end
++$$;
++
++create function public.ed_ca_editar_cidade(p_cidade uuid,p_revisao bigint,p_nome text,p_estado text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.ca_autor('ed.cidade.gerir');
++  acao constant text := 'ed.cidade.editar';
++  dados jsonb := jsonb_build_array(p_cidade,p_revisao,p_nome,p_estado);
++  retorno jsonb;
++  anterior ed_privado.cidades;
++begin
++  if not ed_privado.ca_cidade_ativa(p_cidade) then raise insufficient_privilege; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  select * into anterior from ed_privado.cidades where id=p_cidade for update;
++  if anterior.revisao is distinct from p_revisao or p_revisao is null then
++    raise unique_violation using message='Cidade mudou, recarregue';
++  end if;
++  if p_estado='habilitada' and not exists(select 1 from ed_privado.aliases_cidade
++      where cidade_id=p_cidade and estado='canonico') then raise invalid_parameter_value; end if;
++  update ed_privado.cidades set nome_exibicao=btrim(p_nome),estado=p_estado,
++    revisao=revisao+1,atualizado_em=clock_timestamp() where id=p_cidade;
++  return ed_privado.ca_auditar(autor,acao,'cidade',p_cidade,
++    jsonb_build_object('nome',anterior.nome_exibicao,'estado',anterior.estado,'revisao',anterior.revisao),
++    jsonb_build_object('nome',btrim(p_nome),'estado',p_estado,'revisao',p_revisao+1),null,p_requisicao,dados);
++end
++$$;
++revoke all on function public.ed_ca_cidade_autor(),public.ed_ca_cidades(),
++  public.ed_ca_editar_cidade(uuid,bigint,text,text,uuid),public.ed_servico_criar_cidade(uuid,integer,text,text,text,text,uuid)
++  from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_cidade_autor(),public.ed_ca_cidades(),
++  public.ed_ca_editar_cidade(uuid,bigint,text,text,uuid) to authenticated;
++grant execute on function public.ed_servico_criar_cidade(uuid,integer,text,text,text,text,uuid) to service_role;
++commit;
+diff --git a/supabase/migrations/20261203104503_ed_ca_vinculos.sql b/supabase/migrations/20261203104503_ed_ca_vinculos.sql
+new file mode 100644
+index 0000000..db1df61
+--- /dev/null
++++ b/supabase/migrations/20261203104503_ed_ca_vinculos.sql
+@@ -0,0 +1,105 @@
++-- Consulta administrativa e vínculo transacional de loja ao namespace ED.
++begin;
++
++create function public.ed_ca_lojas(p_busca text,p_cidade uuid,p_pagina integer)
++returns table(empresa_id uuid,nome text,cidade_id uuid,setor text,slug text,revisao bigint)
++language plpgsql stable security definer set search_path='' as $$
++declare caps jsonb := public.ed_ca_contexto()->'capacidades';
++begin
++  if not (caps ?| array['ed.vinculo.gerir','ed.ficha.revisar','ed.publicacao.gerir','ed.agenda.intervir','ed.retirada.gerir'])
++    then raise insufficient_privilege; end if;
++  if p_pagina is null or p_pagina not between 1 and 100000 or char_length(coalesce(p_busca,''))>100
++    then raise invalid_parameter_value; end if;
++  if p_cidade is not null and not ed_privado.ca_cidade_ativa(p_cidade) then raise insufficient_privilege; end if;
++  return query select e.id,e.nome,v.cidade_id,v.setor_slug::text,v.slug_publico::text,coalesce(v.revisao_vinculo,0)
++    from public.empresas e left join ed_privado.estabelecimentos v on v.empresa_id=e.id
++    where (p_cidade is null or p_cidade=v.cidade_id)
++      and ((v.empresa_id is null and caps ? 'ed.vinculo.gerir' and not exists (
++              select 1 from ed_privado.rollout r where r.empresa_id=e.id and not r.ed_ca))
++           or (v.empresa_id is not null and ed_privado.flag_ativa(e.id,'ed_ca') and ed_privado.ca_cidade_ativa(v.cidade_id)))
++      and strpos(lower(e.nome),lower(btrim(coalesce(p_busca,''))))>0
++    order by e.nome,e.id offset (p_pagina-1)*25 limit 26;
++end
++$$;
++
++create function public.ed_ca_loja(p_empresa uuid,p_cidade uuid)
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare
++  caps jsonb := public.ed_ca_contexto()->'capacidades';
++  registro jsonb;
++begin
++  if not (caps ?| array['ed.vinculo.gerir','ed.ficha.revisar','ed.publicacao.gerir','ed.agenda.intervir','ed.retirada.gerir'])
++    then raise insufficient_privilege; end if;
++  if not ed_privado.ca_cidade_ativa(p_cidade) or not ed_privado.flag_ativa(p_empresa,'ed_ca') then raise insufficient_privilege; end if;
++  select jsonb_build_object('id',v.empresa_id,'cidade',v.cidade_id,'nome',e.nome,'setor',v.setor_slug,'slug',v.slug_publico,
++   'vinculo',v.revisao_vinculo,'licenca',st.efetivo,
++   'publicacao',case when caps ?| array['ed.ficha.revisar','ed.publicacao.gerir'] then jsonb_build_object('estado',p.estado,'revisao',coalesce(p.revisao,0),'ficha',p.revisao_aprovada,
++     'valida',exists(select 1 from ed_privado.fichas_revisoes f where f.empresa_id=v.empresa_id
++       and f.revisao=p.revisao_aprovada and f.revisao_vinculo=v.revisao_vinculo and f.estado='aprovada')) end,
++   'retirada',case when caps ? 'ed.retirada.gerir' then jsonb_build_object('habilitada',coalesce(r.retirada_habilitada,false),
++     'endereco',r.endereco_validado,'validado_em',r.validado_em,'revisao',coalesce(r.revisao,0)) end,
++   'agenda',case when caps ? 'ed.agenda.intervir' then jsonb_build_object('revisao',coalesce(a.revisao,0),'fuso',a.fuso,
++     'mensagem',a.mensagem_fechamento,'turnos',coalesce((select jsonb_agg(to_jsonb(t)-'empresa_id' order by t.dia_iso,t.ordem)
++       from ed_privado.turnos t where t.empresa_id=v.empresa_id),'[]'::jsonb),
++     'comando',(select jsonb_build_object('modo',c.modo,'inicio',lower(c.vigencia),'fim',upper(c.vigencia),'motivo',c.motivo)
++       from ed_privado.comandos_agenda c where c.empresa_id=v.empresa_id and c.escopo='CA'),
++     'excecoes',coalesce((select jsonb_agg(x.dados order by x.dia) from (
++       select x.data_local dia,jsonb_build_object('dia',x.data_local,'tipo',x.tipo,'motivo',x.motivo,
++         'turnos',(select coalesce(jsonb_agg(jsonb_build_object('inicio',lower(t),'fim',upper(t)) order by lower(t)),'[]'::jsonb)
++           from unnest(x.turnos) t)) dados from ed_privado.excecoes_agenda x
++       where x.empresa_id=v.empresa_id and x.data_local>=current_date-1 order by x.data_local limit 30) x),'[]'::jsonb)) end)
++    into registro
++    from ed_privado.estabelecimentos v join public.empresas e on e.id=v.empresa_id
++    cross join lateral painel_privado.situacao_empresa(e.id) st
++    left join ed_privado.publicacoes p on p.empresa_id=e.id
++    left join ed_privado.retirada r on r.empresa_id=e.id
++    left join ed_privado.agendas a on a.empresa_id=e.id
++    where v.empresa_id=p_empresa and v.cidade_id=p_cidade;
++  if registro is null then raise no_data_found; end if;
++  return registro;
++end
++$$;
++
++create function public.ed_ca_vincular(p_empresa uuid,p_origem uuid,p_cidade uuid,p_setor text,p_slug text,
++  p_revisao bigint,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.ca_autor('ed.vinculo.gerir');
++  acao constant text := 'ed.vinculo.salvar';
++  dados jsonb := jsonb_build_array(p_empresa,p_origem,p_cidade,p_setor,p_slug,p_revisao);
++  retorno jsonb;
++  antigo ed_privado.estabelecimentos;
++  versao bigint;
++begin
++  if not ed_privado.ca_cidade_ativa(p_cidade) then raise insufficient_privilege; end if;
++  if p_revisao is null or p_slug is null or length(p_slug)>63 or length(p_setor)>63
++    then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  perform 1 from public.empresas where id=p_empresa for update;
++  if not found then raise no_data_found; end if;
++  select * into antigo from ed_privado.estabelecimentos where empresa_id=p_empresa for update;
++  if (antigo.cidade_id is not null and (not ed_privado.ca_cidade_ativa(antigo.cidade_id)
++       or not ed_privado.flag_ativa(p_empresa,'ed_ca'))) or exists (
++         select 1 from ed_privado.rollout r where r.empresa_id=p_empresa and not r.ed_ca)
++    then raise insufficient_privilege; end if;
++  if retorno is not null then return retorno; end if;
++  if (antigo.cidade_id,coalesce(antigo.revisao_vinculo,0)) is distinct from (p_origem,p_revisao)
++    then raise unique_violation using message='Vínculo mudou, recarregue'; end if;
++  if exists(select 1 from ed_privado.cidades where id=p_cidade and estado='arquivada')
++    then raise invalid_parameter_value using message='Cidade arquivada'; end if;
++  if (antigo.cidade_id,antigo.setor_slug::text,antigo.slug_publico::text)
++      is not distinct from (p_cidade,p_setor,p_slug) then return jsonb_build_object('revisao',p_revisao); end if;
++  insert into ed_privado.estabelecimentos(empresa_id,cidade_id,setor_slug,slug_publico)
++    values(p_empresa,p_cidade,p_setor,p_slug)
++    on conflict(empresa_id) do update set cidade_id=excluded.cidade_id,setor_slug=excluded.setor_slug,slug_publico=excluded.slug_publico
++    returning revisao_vinculo into versao;
++  return ed_privado.ca_auditar(autor,acao,'empresa',p_empresa,
++    jsonb_build_object('cidade',antigo.cidade_id,'setor',antigo.setor_slug,'slug',antigo.slug_publico,'revisao',p_revisao),
++    jsonb_build_object('cidade',p_cidade,'setor',p_setor,'slug',p_slug,'revisao',versao),null,p_requisicao,dados);
++end
++$$;
++revoke all on function public.ed_ca_lojas(text,uuid,integer),public.ed_ca_loja(uuid,uuid),
++  public.ed_ca_vincular(uuid,uuid,uuid,text,text,bigint,uuid) from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_lojas(text,uuid,integer),public.ed_ca_loja(uuid,uuid),
++  public.ed_ca_vincular(uuid,uuid,uuid,text,text,bigint,uuid) to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203104504_ed_ca_moderacao.sql b/supabase/migrations/20261203104504_ed_ca_moderacao.sql
+new file mode 100644
+index 0000000..af6520c
+--- /dev/null
++++ b/supabase/migrations/20261203104504_ed_ca_moderacao.sql
+@@ -0,0 +1,105 @@
++-- Caixa de moderação, reprovação e estado editorial sobre a publicação da Fase 1.
++begin;
++
++create function public.ed_ca_envios(p_cidade uuid,p_pagina integer)
++returns table(empresa_id uuid,nome text,cidade text,segmento text,ficha bigint,publicacao bigint)
++language plpgsql stable security definer set search_path='' as $$
++begin
++  perform ed_privado.ca_autor('ed.ficha.revisar');
++  if p_pagina is null or p_pagina not between 1 and 100000 then raise invalid_parameter_value; end if;
++  if p_cidade is not null and not ed_privado.ca_cidade_ativa(p_cidade) then raise insufficient_privilege; end if;
++  return query select f.empresa_id,f.nome,c.nome_exibicao,f.segmento,f.revisao,coalesce(p.revisao,0)
++    from ed_privado.fichas_revisoes f join ed_privado.estabelecimentos v on v.empresa_id=f.empresa_id
++      and v.revisao_vinculo=f.revisao_vinculo
++    join ed_privado.cidades c on c.id=v.cidade_id
++    left join ed_privado.publicacoes p on p.empresa_id=v.empresa_id
++    where f.estado='enviada' and ed_privado.ca_cidade_ativa(c.id)
++      and ed_privado.flag_ativa(v.empresa_id,'ed_ca') and (p_cidade is null or c.id=p_cidade)
++    order by f.criado_em,f.empresa_id,f.revisao offset (p_pagina-1)*25 limit 26;
++end
++$$;
++
++create function public.ed_ca_reprovar(p_empresa uuid,p_ficha bigint,p_publicacao bigint,p_motivo text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.ca_autor('ed.ficha.revisar',p_empresa);
++  acao constant text := 'ed.ficha.reprovar';
++  dados jsonb := jsonb_build_array(p_empresa,p_ficha,p_publicacao,btrim(p_motivo));
++  retorno jsonb;
++  versao bigint;
++begin
++  if p_motivo is null or char_length(btrim(p_motivo)) not between 1 and 240 then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  perform 1 from public.empresas where id=p_empresa for update;
++  perform ed_privado.ca_autor('ed.ficha.revisar',p_empresa);
++  select revisao into versao from ed_privado.publicacoes where empresa_id=p_empresa;
++  if coalesce(versao,0) is distinct from p_publicacao then raise unique_violation; end if;
++  update ed_privado.fichas_revisoes f set estado='reprovada' from ed_privado.estabelecimentos v
++    where f.empresa_id=p_empresa and f.revisao=p_ficha and f.estado='enviada'
++      and v.empresa_id=f.empresa_id and v.revisao_vinculo=f.revisao_vinculo;
++  if not found then raise unique_violation; end if;
++  update ed_privado.previews set revogado_em=clock_timestamp()
++    where empresa_id=p_empresa and revisao=p_ficha and revogado_em is null;
++  return ed_privado.ca_auditar(autor,acao,'empresa',p_empresa,jsonb_build_object('estado','enviada','ficha',p_ficha),
++    jsonb_build_object('estado','reprovada','ficha',p_ficha),btrim(p_motivo),p_requisicao,dados);
++end
++$$;
++
++create function public.ed_ca_publicar(p_empresa uuid,p_revisao bigint,p_estado text,p_motivo text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.ca_autor('ed.publicacao.gerir',p_empresa);
++  acao constant text := 'ed.publicacao.alterar';
++  dados jsonb := jsonb_build_array(p_empresa,p_revisao,p_estado,btrim(p_motivo));
++  retorno jsonb;
++  anterior ed_privado.publicacoes;
++begin
++  if p_estado is null or p_estado not in ('publicada','despublicada') or p_motivo is null
++    or char_length(btrim(p_motivo)) not between 1 and 240 then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  perform 1 from public.empresas where id=p_empresa for update;
++  perform ed_privado.ca_autor('ed.publicacao.gerir',p_empresa);
++  select * into anterior from ed_privado.publicacoes where empresa_id=p_empresa for update;
++  if not found then raise no_data_found; end if;
++  if anterior.revisao is distinct from p_revisao then raise unique_violation; end if;
++  if p_estado='publicada' and not exists (
++    select 1 from ed_privado.fichas_revisoes f join ed_privado.estabelecimentos v
++      on v.empresa_id=f.empresa_id and v.revisao_vinculo=f.revisao_vinculo
++    where f.empresa_id=p_empresa and f.revisao=anterior.revisao_aprovada and f.estado='aprovada'
++  ) then raise unique_violation using message='Aprovação necessária para este endereço'; end if;
++  update ed_privado.publicacoes set estado=p_estado,revisao=revisao+1,autor_id=autor,atualizado_em=clock_timestamp()
++    where empresa_id=p_empresa;
++  return ed_privado.ca_auditar(autor,acao,'empresa',p_empresa,
++    jsonb_build_object('estado',anterior.estado,'revisao',p_revisao),
++    jsonb_build_object('estado',p_estado,'revisao',p_revisao+1),btrim(p_motivo),p_requisicao,dados);
++end
++$$;
++
++revoke all on function public.ed_ca_envios(uuid,integer),public.ed_ca_reprovar(uuid,bigint,bigint,text,uuid),
++  public.ed_ca_publicar(uuid,bigint,text,text,uuid) from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_envios(uuid,integer),public.ed_ca_reprovar(uuid,bigint,bigint,text,uuid),
++  public.ed_ca_publicar(uuid,bigint,text,text,uuid) to authenticated;
++alter function public.ed_ca_ler_preview(text) set schema ed_privado;
++revoke all on function ed_privado.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
++create function public.ed_ca_ler_preview(p_token text)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  campos jsonb := ed_privado.ed_ca_ler_preview(p_token);
++  contexto jsonb;
++begin
++  select jsonb_build_object('empresa',t.empresa_id,'ficha',t.revisao,'publicacao',coalesce(p.revisao,0),
++    'expira_em',t.expira_em,'vinculo',f.revisao_vinculo) into contexto
++    from ed_privado.previews t join ed_privado.fichas_revisoes f using(empresa_id,revisao)
++    left join ed_privado.publicacoes p on p.empresa_id=t.empresa_id
++    where t.digest=sha256(decode(p_token,'hex')) and t.revogado_em is null and t.expira_em>clock_timestamp()
++      and f.estado='enviada';
++  if contexto is null then raise no_data_found; end if;
++  return campos||contexto;
++end
++$$;
++revoke all on function public.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_ler_preview(text) to authenticated;
++
++commit;
+diff --git a/supabase/migrations/20261203104505_ed_ca_agenda.sql b/supabase/migrations/20261203104505_ed_ca_agenda.sql
+new file mode 100644
+index 0000000..224bd87
+--- /dev/null
++++ b/supabase/migrations/20261203104505_ed_ca_agenda.sql
+@@ -0,0 +1,110 @@
++-- Intervenção CA preserva o cálculo e a agenda-base da Fase 1.
++begin;
++
++-- O caminho CG conserva a assinatura e a verificação existentes.
++alter function public.ed_salvar_agenda(uuid,bigint,text,text,jsonb,boolean,uuid) set schema ed_privado;
++revoke all on function ed_privado.ed_salvar_agenda(uuid,bigint,text,text,jsonb,boolean,uuid)
++  from public,anon,authenticated,service_role;
++create function public.ed_salvar_agenda(p_empresa uuid,p_revisao bigint,p_fuso text,p_mensagem text,
++  p_turnos jsonb,p_central boolean,p_requisicao uuid)
++returns bigint language plpgsql security definer set search_path='' as $$
++begin
++  if p_central then perform ed_privado.ca_autor('ed.agenda.intervir',p_empresa); end if;
++  return ed_privado.ed_salvar_agenda(p_empresa,p_revisao,p_fuso,p_mensagem,p_turnos,p_central,p_requisicao);
++end
++$$;
++
++create function ed_privado.ca_agenda_travada(p_empresa uuid,p_revisao bigint)
++returns void language plpgsql set search_path='' as $$
++declare atual bigint;
++begin
++  perform 1 from public.empresas where id=p_empresa for update;
++  perform ed_privado.ca_autor('ed.agenda.intervir',p_empresa);
++  select revisao into atual from ed_privado.agendas where empresa_id=p_empresa for update;
++  if not found then raise no_data_found using message='Configure a agenda-base primeiro'; end if;
++  if atual is distinct from p_revisao then raise unique_violation using message='Agenda atualizada'; end if;
++end
++$$;
++
++create function public.ed_ca_comando(p_empresa uuid,p_revisao bigint,p_modo text,p_inicio timestamptz,
++  p_fim timestamptz,p_motivo text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.ca_autor('ed.agenda.intervir',p_empresa);
++  acao constant text := 'ed.agenda.comando';
++  dados jsonb := jsonb_build_array(p_empresa,p_revisao,p_modo,p_inicio,p_fim,btrim(p_motivo));
++  retorno jsonb;
++  anterior ed_privado.comandos_agenda;
++  versao bigint;
++begin
++  if p_modo is null or p_modo not in ('AUTO','ABERTO','FECHADO') or p_motivo is null
++    or length(btrim(p_motivo)) not between 1 and 240 then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  perform ed_privado.ca_agenda_travada(p_empresa,p_revisao);
++  if p_modo <> 'AUTO' and (p_inicio is null or p_fim is null or not isfinite(p_inicio)
++    or not isfinite(p_fim) or p_fim<=p_inicio or p_fim<=clock_timestamp())
++    then raise invalid_parameter_value using message='Vigência inválida'; end if;
++  select * into anterior from ed_privado.comandos_agenda where empresa_id=p_empresa and escopo='CA';
++  if p_modo='AUTO' then
++    delete from ed_privado.comandos_agenda where empresa_id=p_empresa and escopo='CA';
++  else
++    insert into ed_privado.comandos_agenda values(p_empresa,'CA',p_modo,tstzrange(p_inicio,p_fim,'[)'),autor,btrim(p_motivo))
++      on conflict(empresa_id,escopo) do update set modo=excluded.modo,vigencia=excluded.vigencia,
++        autor_id=excluded.autor_id,motivo=excluded.motivo;
++  end if;
++  select revisao into versao from ed_privado.agendas where empresa_id=p_empresa;
++  return ed_privado.ca_auditar(autor,acao,'empresa',p_empresa,
++    jsonb_build_object('modo',coalesce(anterior.modo,'AUTO'),'inicio',lower(anterior.vigencia),'fim',upper(anterior.vigencia)),
++    jsonb_build_object('modo',p_modo,'inicio',p_inicio,'fim',p_fim,'revisao',versao),btrim(p_motivo),p_requisicao,dados);
++end
++$$;
++
++create function public.ed_ca_excecao(p_empresa uuid,p_revisao bigint,p_dia date,p_tipo text,p_turnos jsonb,
++  p_motivo text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.ca_autor('ed.agenda.intervir',p_empresa);
++  acao constant text := 'ed.agenda.excecao';
++  dados jsonb := jsonb_build_array(p_empresa,p_revisao,p_dia,p_tipo,p_turnos,btrim(p_motivo));
++  retorno jsonb;
++  anterior ed_privado.excecoes_agenda;
++  janelas int4range[];
++  versao bigint;
++begin
++  if p_dia is null or not isfinite(p_dia) or p_tipo is null
++    or p_tipo not in ('fechada','turnos_especiais','remover') or p_motivo is null
++    or length(btrim(p_motivo)) not between 1 and 240 or jsonb_typeof(p_turnos) is distinct from 'array'
++    then raise invalid_parameter_value; end if;
++  if jsonb_array_length(p_turnos)>2 or exists (
++    select 1 from jsonb_to_recordset(p_turnos) t(inicio integer,fim integer)
++    where t.inicio is null or t.fim is null or t.inicio not between 0 and 1439
++      or t.fim<=t.inicio or t.fim>t.inicio+1440
++  ) then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  perform ed_privado.ca_agenda_travada(p_empresa,p_revisao);
++  select * into anterior from ed_privado.excecoes_agenda where empresa_id=p_empresa and data_local=p_dia;
++  if p_tipo='remover' then
++    delete from ed_privado.excecoes_agenda where empresa_id=p_empresa and data_local=p_dia;
++  else
++    select coalesce(array_agg(int4range(t.inicio,t.fim,'[)') order by t.inicio),'{}') into janelas
++      from jsonb_to_recordset(p_turnos) t(inicio int,fim int);
++    insert into ed_privado.excecoes_agenda(empresa_id,data_local,tipo,turnos,autor_id,motivo)
++      values(p_empresa,p_dia,p_tipo,janelas,autor,btrim(p_motivo))
++      on conflict(empresa_id,data_local) do update set tipo=excluded.tipo,turnos=excluded.turnos,
++        autor_id=excluded.autor_id,motivo=excluded.motivo;
++  end if;
++  select revisao into versao from ed_privado.agendas where empresa_id=p_empresa;
++  return ed_privado.ca_auditar(autor,acao,'empresa',p_empresa,jsonb_build_object('dia',p_dia,'tipo',anterior.tipo,'turnos',anterior.turnos),
++    jsonb_build_object('dia',p_dia,'tipo',p_tipo,'turnos',p_turnos,'revisao',versao),btrim(p_motivo),p_requisicao,dados);
++end
++$$;
++revoke all on function ed_privado.ca_agenda_travada(uuid,bigint) from public,anon,authenticated,service_role;
++revoke all on function public.ed_salvar_agenda(uuid,bigint,text,text,jsonb,boolean,uuid),
++  public.ed_ca_comando(uuid,bigint,text,timestamptz,timestamptz,text,uuid),
++  public.ed_ca_excecao(uuid,bigint,date,text,jsonb,text,uuid) from public,anon,authenticated,service_role;
++grant execute on function public.ed_salvar_agenda(uuid,bigint,text,text,jsonb,boolean,uuid),
++  public.ed_ca_comando(uuid,bigint,text,timestamptz,timestamptz,text,uuid),
++  public.ed_ca_excecao(uuid,bigint,date,text,jsonb,text,uuid) to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203104506_ed_ca_leituras.sql b/supabase/migrations/20261203104506_ed_ca_leituras.sql
+new file mode 100644
+index 0000000..bf38cbd
+--- /dev/null
++++ b/supabase/migrations/20261203104506_ed_ca_leituras.sql
+@@ -0,0 +1,30 @@
++-- Leituras administrativas da ED sobre a auditoria e a agregação existentes.
++begin;
++alter function public.ed_ca_metricas(date,date) set schema ed_privado;
++revoke all on function ed_privado.ed_ca_metricas(date,date) from public,anon,authenticated,service_role;
++create function public.ed_ca_metricas(p_inicio date,p_fim date)
++returns table(dia date,evento text,cidade text,loja text,origem text,contador bigint)
++language plpgsql stable security definer set search_path='' as $$
++begin
++  perform ed_privado.ca_autor('ed.metricas.ler');
++  return query select m.* from ed_privado.ed_ca_metricas(p_inicio,p_fim) m;
++end
++$$;
++
++create function public.ed_ca_trilha(p_pagina integer)
++returns table(ocorrido_em timestamptz,autor uuid,acao text,entidade text,alvo text,
++  antes jsonb,depois jsonb,motivo text)
++language plpgsql stable security definer set search_path='' as $$
++begin
++  perform ed_privado.ca_autor('ed.auditoria.ler');
++  if p_pagina is null or p_pagina not between 1 and 100000 then raise invalid_parameter_value; end if;
++  return query select a.ocorrido_em,a.autor_id,a.acao,a.entidade,a.entidade_id,
++    a.antes-'impressao',a.depois-'impressao',a.motivo
++    from painel_privado.auditoria a where a.acao like 'ed.%'
++    order by a.ocorrido_em desc,a.id desc offset (p_pagina-1)*25 limit 26;
++end
++$$;
++
++revoke all on function public.ed_ca_trilha(integer),public.ed_ca_metricas(date,date) from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_trilha(integer),public.ed_ca_metricas(date,date) to authenticated;
++commit;
+diff --git a/tests/estacao-delivery-ca-ambiente.mjs b/tests/estacao-delivery-ca-ambiente.mjs
+new file mode 100644
+index 0000000..329ba2a
+--- /dev/null
++++ b/tests/estacao-delivery-ca-ambiente.mjs
+@@ -0,0 +1,144 @@
++import { createRequire } from "node:module";
++import { createServer } from "node:http";
++import { readdir, readFile } from "node:fs/promises";
++import { join, resolve, extname, sep } from "node:path";
++import { fileURLToPath } from "node:url";
++import { execFileSync } from "node:child_process";
++import ed from "../central/api/central/estacao-delivery.mjs";
++import empresas from "../central/api/central/empresas.mjs";
++
++const raiz = fileURLToPath(new URL("../", import.meta.url));
++export const projeto = resolve(execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"],
++  { cwd: raiz, encoding: "utf8" }).trim(), "..");
++export const ferramentas = join(projeto, "_arquivo_morto/painel-ferramentas");
++const require = createRequire(import.meta.url);
++export const id = numero => "00000000-0000-0000-0000-" + String(numero).padStart(12, "0");
++const publico = join(raiz, "central", "public");
++const tokens = { dono: id(1), restrito: id(2), gestor: id(3), aal1: id(1) };
++const pgLista = new Set(["ed_ca_cidades", "ed_ca_lojas", "ed_ca_envios", "ed_ca_trilha", "ed_ca_metricas"]);
++
++function resposta(dados, status = 200) { return Response.json(dados, { status }); }
++
++async function iniciarBanco() {
++  const { PGlite } = require(process.env.PAINEL_PGLITE_MODULE ??
++    join(ferramentas, "firebase-remo/node_modules/@electric-sql/pglite"));
++  const db = new PGlite();
++  await db.exec(await readFile(join(projeto,
++    "_arquivo_morto/painel-evidencia-historico/homologacao-local-stack/auth-fixture.sql"), "utf8"));
++  const pasta = join(raiz, "supabase", "migrations");
++  for (const nome of (await readdir(pasta)).filter(n => n.endsWith(".sql")).sort()) {
++    try { await db.exec(await readFile(join(pasta, nome), "utf8")); }
++    catch (erro) { throw new Error(nome + " | " + erro.message, { cause: erro }); }
++    if (/^2026120310450[1-6]/.test(nome)) console.log("Aplicada", nome);
++  }
++  await db.exec(`
++    insert into auth.users(id,email) values ('${id(1)}','ca@example.invalid'),('${id(2)}','restrito@example.invalid'),
++      ('${id(3)}','gestor@example.invalid');
++    insert into painel_privado.papeis_centrais values ('ed-observador');
++    insert into painel_privado.capacidades_por_papel values ('ed-observador','central.sessao');
++    insert into painel_privado.vinculos_centrais values ('${id(1)}','central'),('${id(2)}','ed-observador');
++    insert into public.empresas(id,nome,cardapio_slug) values
++      ('${id(11)}','Loja Fictícia A','loja-ed-a'),('${id(12)}','Loja Fictícia B','loja-ed-b');
++    insert into public.membros values ('${id(11)}','${id(3)}','gestor');
++  `);
++  return db;
++}
++
++function simularProvedores(db, pedidos) {
++  let fila = Promise.resolve();
++  async function rpc(nome, token, dados) {
++    if (token !== "servico" && !Object.hasOwn(tokens, token)) return resposta({ code: "PGRST301" }, 401);
++    if (!/^(ed_[a-z_]+|central_empresas)$/.test(nome) || Object.keys(dados).some(k => !/^p_[a-z_]+$/.test(k)))
++      return resposta({ code: "PGRST202" }, 404);
++    const pares = Object.entries(dados);
++    const args = pares.map(([key], indice) => key + "=>$" + (indice + 1)).join(",");
++    const sql = "public." + nome + "(" + args + ")";
++    const consulta = pgLista.has(nome) ? "select coalesce(jsonb_agg(t),'[]') payload from " + sql + " t"
++      : "select " + sql + " payload";
++    const operacao = fila.then(async () => {
++      try {
++        await db.exec("begin; set local role " + (token === "servico" ? "service_role" : "authenticated"));
++        await db.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({
++          sub: tokens[token] ?? null, aal: token === "aal1" ? "aal1" : "aal2"
++        })]);
++        const out = await db.query(consulta, pares.map(([, valor]) => valor !== null && typeof valor === "object" ? JSON.stringify(valor) : valor));
++        await db.exec("commit");
++        return resposta(out.rows[0]?.payload ?? null);
++      } catch (erro) {
++        await db.exec("rollback");
++        return resposta({ code: erro.code, message: erro.message }, erro.code === "42501" ? 403 : 400);
++      }
++    });
++    fila = operacao.catch(() => {});
++    return operacao;
++  }
++  const original = globalThis.fetch;
++  globalThis.fetch = async (input, cfg) => {
++    const url = new URL(input);
++    if (url.hostname === "ed-teste.invalid") {
++      const token = cfg.headers.Authorization?.slice(7);
++      const nome = url.pathname.split("/").at(-1);
++      pedidos.push(nome);
++      return rpc(nome, token, JSON.parse(cfg.body ?? "{}"));
++    }
++    if (url.hostname === "servicodados.ibge.gov.br") {
++      pedidos.push(url.pathname);
++      if (url.pathname.endsWith("/municipios/5222005")) return resposta({ id: 5222005, nome: "Município fictício A" });
++      if (url.pathname.endsWith("/municipios/5220603")) return resposta({ id: 5220603, nome: "Município fictício B" });
++      if (url.pathname.endsWith("/estados/52")) return resposta({ id: 52, sigla: "GO" });
++      return resposta({}, 404);
++    }
++    if (url.hostname !== "127.0.0.1") throw new Error("Rede fora do ensaio");
++    return original(input, cfg);
++  };
++  return () => { globalThis.fetch = original; };
++}
++
++async function atender(req, res) {
++  const url = new URL(req.url, "http://127.0.0.1");
++  const rota = url.pathname;
++  const tipo = { ".html": "text/html", ".mjs": "text/javascript", ".css": "text/css", ".png": "image/png" };
++  const adaptar = (codigo, corpo) => { res.writeHead(codigo, { "Content-Type": "application/json" }); res.end(JSON.stringify(corpo)); };
++  if (rota.startsWith("/api/central/")) {
++    let bruto = "";
++    for await (const chunk of req) bruto += chunk;
++    const corpo = bruto ? JSON.parse(bruto) : undefined;
++    if (rota.endsWith("/sessao")) return adaptar(200, {
++      token: "dono", fatores: [{ id: id(10), nome: "Autenticador do ensaio" }]
++    });
++    const f = rota.endsWith("/estacao-delivery") ? ed : rota.endsWith("/empresas") ? empresas : null;
++    if (!f) return adaptar(404, {});
++    return f({ method: req.method, headers: req.headers, body: corpo, query: Object.fromEntries(url.searchParams) }, {
++      setHeader: (nome, valor) => res.setHeader(nome, valor),
++      status: codigo => ({ json: dados => adaptar(codigo, dados) })
++    });
++  }
++  const nome = ["/", "/estacao-delivery/previa"].includes(rota) ? "/index.html" : rota;
++  const arquivo = resolve(publico, "." + nome);
++  if (!arquivo.startsWith(publico + sep) || !Object.hasOwn(tipo, extname(arquivo))) return adaptar(404, {});
++  try {
++    const dados = await readFile(arquivo);
++    res.writeHead(200, { "Content-Type": tipo[extname(arquivo)], "Cache-Control": "no-store",
++      ...(rota === "/estacao-delivery/previa" && { "X-Robots-Tag": "noindex, nofollow" }) });
++    res.end(dados);
++  } catch { adaptar(404, {}); }
++}
++
++export async function homologacao() {
++  const db = await iniciarBanco();
++  const pedidos = [];
++  const restaurar = simularProvedores(db, pedidos);
++  process.env.SUPABASE_URL = "https://ed-teste.invalid";
++  process.env.SUPABASE_ANON_KEY = "anon-do-ensaio";
++  process.env.SUPABASE_SERVICE_ROLE_KEY = "servico";
++  const http = createServer((req, res) => atender(req, res).catch(erro => {
++    console.error(erro.message);
++    if (!res.headersSent) res.writeHead(500);
++    res.end();
++  }));
++  await new Promise((ok, falha) => { http.once("error", falha); http.listen(0, "127.0.0.1", ok); });
++  return {
++    db, pedidos, url: "http://127.0.0.1:" + http.address().port,
++    async fechar() { http.closeAllConnections(); await new Promise(ok => http.close(ok)); restaurar(); await db.close(); }
++  };
++}
+diff --git a/tests/estacao-delivery-ca-browser.mjs b/tests/estacao-delivery-ca-browser.mjs
+new file mode 100644
+index 0000000..eb735a1
+--- /dev/null
++++ b/tests/estacao-delivery-ca-browser.mjs
+@@ -0,0 +1,70 @@
++import assert from "node:assert/strict";
++import { createRequire } from "node:module";
++import { mkdir } from "node:fs/promises";
++import { existsSync } from "node:fs";
++import { join } from "node:path";
++import { projeto, ferramentas } from "./estacao-delivery-ca-ambiente.mjs";
++
++const require = createRequire(import.meta.url);
++const pasta = join(projeto, "_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE2-CA");
++const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
++
++async function entrar(page, url) {
++  await page.goto(url);
++  await page.locator("#login input[name=email]").fill("ca@example.invalid");
++  await page.locator("#login input[name=senha]").fill("senha-ficticia");
++  await page.getByRole("button", { name: "Continuar", exact: true }).click();
++  await page.getByLabel("Código de 6 dígitos").fill("123456");
++  const contexto = page.waitForResponse(r => r.url().endsWith("/api/central/estacao-delivery") &&
++    r.request().postDataJSON()?.acao === "contexto");
++  await page.getByRole("button", { name: "Verificar código" }).click();
++  await contexto;
++}
++
++export async function conferirCentral(url, modo) {
++  if (process.env.ED_SO_SQL === "1") return;
++  const base = process.env.PAINEL_PLAYWRIGHT_MODULE ?? join(ferramentas, "catalogo-browser/node_modules/playwright-core");
++  const { chromium } = require(base);
++  const browser = await chromium.launch({ executablePath: existsSync(chrome) ? chrome : undefined, headless: true });
++  try {
++    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
++    const erros = [];
++    page.on("pageerror", erro => erros.push(erro.message));
++    await entrar(page, url);
++    const entrada = page.locator("#nav-estacao-delivery");
++    if (modo === "desligada") {
++      assert.equal(await entrada.isVisible(), false);
++      assert.equal(await page.getByRole("heading", { name: "Inventário", exact: true }).isVisible(), true);
++      return;
++    }
++    await entrada.click();
++    await page.getByRole("heading", { name: "Cidades" }).waitFor();
++    assert.equal(await page.getByText("Cidade Piloto A · Habilitada", { exact: true }).isVisible(), true);
++    await page.getByRole("button", { name: "Fichas", exact: true }).click();
++    await page.getByRole("button", { name: "Abrir prévia" }).click();
++    await page.getByRole("heading", { name: "Prévia da ficha" }).waitFor();
++    assert.equal(await page.getByRole("heading", { name: "Ficha para revisão visual" }).isVisible(), true);
++    assert.match(new URL(page.url()).pathname, /\/estacao-delivery\/previa$/);
++    const nova = await browser.newPage({ viewport: { width: 360, height: 800 } });
++    await entrar(nova, page.url());
++    await nova.getByRole("heading", { name: "Prévia da ficha" }).waitFor();
++    await mkdir(pasta, { recursive: true });
++    assert.ok(await nova.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
++    await nova.screenshot({ path: join(pasta, "PREVIA-360.png"), fullPage: true });
++    await nova.close();
++    await page.getByRole("button", { name: "Aprovar e publicar" }).click();
++    await page.getByText("Ficha aprovada para publicação.", { exact: true }).waitFor();
++    await page.getByRole("button", { name: "Lojas", exact: true }).click();
++    await page.getByRole("button", { name: "Abrir Loja Fictícia A" }).click();
++    await page.getByText("Suspensa no licenciamento", { exact: true }).waitFor();
++    await page.getByText("Publicação", { exact: true }).click();
++    assert.equal(await page.getByText("Publicada na ED.", { exact: true }).isVisible(), true);
++    await page.getByRole("button", { name: "Métricas", exact: true }).click();
++    await page.getByText("Link direto", { exact: true }).waitFor();
++    await page.screenshot({ path: join(pasta, "METRICAS-1280.png"), fullPage: true });
++    assert.deepEqual(erros, []);
++    console.log("PASS Chrome 360/1280, prévia com novo login, aprovação, suspensão e métricas na Central");
++  } finally {
++    await browser.close();
++  }
++}
+diff --git a/tests/estacao-delivery-ca.mjs b/tests/estacao-delivery-ca.mjs
+new file mode 100644
+index 0000000..266311f
+--- /dev/null
++++ b/tests/estacao-delivery-ca.mjs
+@@ -0,0 +1,140 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { randomUUID } from "node:crypto";
++import { homologacao, id } from "./estacao-delivery-ca-ambiente.mjs";
++import { conferirCentral } from "./estacao-delivery-ca-browser.mjs";
++
++test("Estação Delivery na CA com banco descartável", async t => {
++  const h = await homologacao();
++  t.after(() => h.fechar());
++  const { db } = h;
++  async function chamar(acao, dados = {}, codigo = 200, token = "dono") {
++    const r = await fetch(h.url + "/api/central/estacao-delivery", {
++      method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
++      body: JSON.stringify({ acao, dados })
++    });
++    const corpo = await r.json();
++    assert.equal(r.status, codigo, acao + " | " + (corpo?.erro ?? "resposta recebida"));
++    assert.match(r.headers.get("cache-control"), /no-store/);
++    assert.match(r.headers.get("x-robots-tag"), /noindex/);
++    return corpo;
++  }
++  const salvar = (acao, dados, codigo = 200) => chamar(acao, { ...dados, requisicao: randomUUID() }, codigo);
++  const publicar = async (estado, revisao) => salvar("publicar", { empresa: id(11), estado, revisao, motivo: "Conferência fictícia" });
++  const ficha = (numero, nome) => db.query(`insert into ed_privado.fichas_revisoes
++    (empresa_id,revisao,revisao_vinculo,autor_id,nome,segmento)
++    select empresa_id,$2,revisao_vinculo,$3,$4,'Padaria' from ed_privado.estabelecimentos where empresa_id=$1`,
++    [id(11), numero, id(3), nome]).then(() => db.query("update ed_privado.fichas_revisoes set estado='enviada' where empresa_id=$1 and revisao=$2", [id(11), numero]));
++
++  assert.deepEqual(await chamar("contexto"), { ativa: false, capacidades: [] });
++  await chamar("cidades", {}, 403);
++  await conferirCentral(h.url, "desligada");
++  await db.exec("insert into ed_privado.ca_controle(ed_ca) values(true)");
++  assert.equal((await chamar("contexto")).ativa, true);
++  assert.equal((await chamar("contexto", {}, 200, "restrito")).ativa, false);
++  await chamar("contexto", {}, 403, "aal1");
++  await chamar("contexto", {}, 401, null);
++  await chamar("ibge", { ibge: 5222005 }, 403, "restrito");
++  await chamar("trilha", { pagina: 1 }, 403, "restrito");
++  await chamar("metricas", { inicio: "2026-12-01", fim: "2026-12-03" }, 403, "restrito");
++  await chamar("lojas", { pagina: 1 }, 403, "gestor");
++  assert.equal(h.pedidos.some(x => x.startsWith("/api/v1/localidades")), false);
++  console.log("PASS CA desligada preserva navegação, sessão CA, MFA e capacidades negativas");
++
++  const ibge = await chamar("ibge", { ibge: 5222005 });
++  assert.deepEqual(ibge, { ibge: 5222005, uf: "GO", nome_ibge: "Município fictício A" });
++  await chamar("ibge", { ibge: 5999999 }, 404);
++  await salvar("criarCidade", { ibge: 5222005, alias: "www", nome: "Reservada" }, 400);
++  const a = await salvar("criarCidade", { ibge: 5222005, alias: "piloto-a", nome: "Cidade Piloto A", uf: "SP" });
++  const b = await salvar("criarCidade", { ibge: 5220603, alias: "piloto-b", nome: "Cidade Piloto B" });
++  assert.equal(a.uf, "GO");
++  let cidades = await chamar("cidades");
++  for (const cidade of cidades) {
++    assert.equal(cidade.estado, "rascunho");
++    await salvar("editarCidade", { cidade: cidade.id, revisao: cidade.revisao, nome: cidade.nome_exibicao, estado: "habilitada" });
++  }
++  await salvar("editarCidade", { cidade: a.id, revisao: cidades.find(c => c.id === a.id).revisao,
++    nome: "Rótulo antigo", estado: "arquivada" }, 409);
++  await salvar("vincular", { empresa: id(11), origem: null, cidade: a.id, setor: null, slug: "padaria", revisao: 0 });
++  await chamar("loja", { empresa: id(12), cidade: a.id }, 403);
++  await chamar("loja", { empresa: id(11), cidade: b.id }, 404);
++  let loja = await chamar("loja", { empresa: id(11), cidade: a.id });
++  await salvar("vincular", { empresa: id(11), origem: b.id, cidade: a.id, setor: null, slug: "outro", revisao: loja.vinculo }, 409);
++  console.log("PASS município verificado no gateway, alias reservado, cadastro, vínculo, CAS e empresa errada");
++
++  await ficha(1, "Padaria da Estação");
++  const pendentes = await chamar("envios", { cidade: a.id, pagina: 1 });
++  assert.equal(pendentes[0].nome, "Padaria da Estação");
++  assert.deepEqual(await chamar("envios", { cidade: b.id, pagina: 1 }), []);
++  const ficha1 = { empresa: id(11), ficha: 1 };
++  const expirado = await chamar("emitirPrevia", ficha1);
++  await db.query("update ed_privado.previews set criado_em=clock_timestamp()-interval '31 minutes' where digest=sha256(decode($1,'hex'))", [expirado]);
++  await chamar("previa", { token: expirado }, 404);
++  const revogado = await chamar("emitirPrevia", ficha1);
++  const valido = await chamar("emitirPrevia", ficha1);
++  await chamar("previa", { token: revogado }, 404);
++  await chamar("previa", { token: valido }, 404, "restrito");
++  const previa = await chamar("previa", { token: valido });
++  assert.equal(previa.empresa, id(11));
++  assert.equal(previa.nome, "Padaria da Estação");
++  await salvar("aprovar", { ...ficha1, publicacao: 9 }, 409);
++  await salvar("aprovar", { ...ficha1, publicacao: 0 });
++  await chamar("previa", { token: valido }, 404);
++  await publicar("despublicada", 1);
++  await publicar("publicada", 2);
++  await ficha(2, "Edição reprovada");
++  const ficha2 = { empresa: id(11), ficha: 2 };
++  const token2 = await chamar("emitirPrevia", ficha2);
++  await salvar("reprovar", { ...ficha2, publicacao: 3, motivo: "Conteúdo fictício fora das regras" });
++  await chamar("previa", { token: token2 }, 404);
++  loja = await chamar("loja", { empresa: id(11), cidade: a.id });
++  assert.equal(loja.publicacao.ficha, 1);
++  assert.equal(loja.publicacao.estado, "publicada");
++  console.log("PASS prévia 30 min, expirada/revogada/sem capacidade, aprovação, publicação e reprovação com motivo");
++
++  await salvar("retirada", { empresa: id(11), revisao: 0, habilitar: true, endereco_validado: null }, 400);
++  await salvar("retirada", { empresa: id(11), revisao: 0, habilitar: false, endereco_validado: "Rua Fictícia 42" });
++  await salvar("retirada", { empresa: id(11), revisao: 1, habilitar: true, endereco_validado: null });
++  await salvar("retirada", { empresa: id(11), revisao: 2, habilitar: false, endereco_validado: null });
++  await salvar("agenda", { empresa: id(11), revisao: 0, fuso: "America/Sao_Paulo", mensagem: null,
++    turnos: [{ dia_iso: 1, ordem: 1, inicio: 540, fim: 720 }] });
++  loja = await chamar("loja", { empresa: id(11), cidade: a.id });
++  const inicio = new Date(Date.now() - 60_000).toISOString();
++  const fim = new Date(Date.now() + 300_000).toISOString();
++  await salvar("comando", { empresa: id(11), revisao: loja.agenda.revisao, modo: "FECHADO", inicio, fim, motivo: "Pausa fictícia" });
++  const aposComando = await chamar("loja", { empresa: id(11), cidade: a.id });
++  assert.equal(aposComando.agenda.comando.modo, "FECHADO");
++  await salvar("excecao", { empresa: id(11), revisao: aposComando.agenda.revisao,
++    dia: new Date().toISOString().slice(0, 10), tipo: "turnos_especiais", turnos: [{ inicio: 540, fim: 720 }], motivo: "Data fictícia" });
++  assert.equal((await chamar("loja", { empresa: id(11), cidade: a.id })).agenda.excecoes[0].turnos[0].inicio, 540);
++  console.log("PASS retirada com endereço validado, agenda, intervenção e exceção");
++
++  await db.query("update ed_privado.rollout set ed_publica=true where cidade_id=$1", [a.id]);
++  await db.exec(`select public.ed_servico_contar('piloto-a','visita_cidade',null,null);
++    select public.ed_servico_contar('piloto-a','clique_co','/padaria','vitrine');
++    select public.ed_servico_contar('piloto-a','clique_co','/padaria','vitrine');
++    select public.ed_servico_contar('piloto-a','clique_co','/padaria','direto');`);
++  const hoje = new Date().toISOString().slice(0, 10);
++  const metricas = await chamar("metricas", { inicio: hoje, fim: hoje });
++  assert.equal(metricas.find(r => r.origem === "vitrine").contador, 2);
++  assert.equal(metricas.find(r => r.origem === "direto").contador, 1);
++  await db.query("insert into painel_privado.central_suspensoes values($1,'suspensa',1)", [id(11)]);
++  assert.equal((await chamar("loja", { empresa: id(11), cidade: a.id })).licenca, "bloqueada_total");
++  assert.equal((await db.query("select count(*)::int n from public.ed_servico_diretorio('piloto-a',10)")).rows[0].n, 0);
++  const eventos = await chamar("trilha", { pagina: 1 });
++  assert.ok(eventos.some(r => r.acao === "ed.ficha.reprovar" && r.motivo === "Conteúdo fictício fora das regras"));
++  assert.ok(eventos.filter(r => r.acao === "ed.retirada.configurar").every(r => r.autor === id(1)
++    && r.ocorrido_em && Object.hasOwn(r.antes, "habilitada") && Object.hasOwn(r.depois, "habilitada")));
++  assert.ok(eventos.every(r => !r.depois?.impressao));
++  console.log("PASS suspensão refletida, métricas por origem e trilha auditável");
++  await ficha(3, "Ficha para revisão visual");
++  await conferirCentral(h.url, "ativa");
++
++  await salvar("vincular", { empresa: id(11), origem: a.id, cidade: b.id, setor: "bairro", slug: "padaria", revisao: loja.vinculo });
++  assert.equal((await db.query("select estado from ed_privado.rotas_legadas where cidade_id=$1 and slug_publico='padaria'", [a.id])).rows[0].estado, "reservada");
++  await db.exec("update ed_privado.ca_controle set ed_ca=false");
++  await chamar("retirada", { empresa: id(11), revisao: 3, habilitar: true, requisicao: randomUUID() }, 403);
++  await chamar("metricas", { inicio: hoje, fim: hoje }, 403);
++  assert.equal((await chamar("contexto")).ativa, false);
++  console.log("PASS mudança de cidade reserva a rota histórica e rollback oculta e bloqueia a ED");
++});

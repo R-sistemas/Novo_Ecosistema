@@ -1,7 +1,11 @@
 {
   "framework": null,
   "outputDirectory": "public",
+  "rewrites": [{ "source": "/estacao-delivery/previa", "destination": "/index.html" }],
   "headers": [{
+    "source": "/estacao-delivery/previa",
+    "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+  }, {
     "source": "/(.*)",
     "headers": [
       { "key": "Cache-Control", "value": "private, no-store" },

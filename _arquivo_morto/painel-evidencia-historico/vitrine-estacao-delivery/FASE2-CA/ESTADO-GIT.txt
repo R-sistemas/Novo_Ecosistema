@@ -1,0 +1,214 @@
+Base da Fase 2: 2eb3dc65d72ec354f324ad1d058269e2c7d22bec
+## codex/estacao-delivery-fase2-ca
+ M central/public/central.mjs
+ M central/public/dados/central.mjs
+ M central/public/index.html
+ M central/vercel.json
+?? central/api/central/estacao-delivery.mjs
+?? central/lib/estacao-delivery-ibge.mjs
+?? central/public/estacao-delivery.css
+?? central/public/estacao-delivery/
+?? supabase/migrations/20261203104501_ed_ca_controle.sql
+?? supabase/migrations/20261203104502_ed_ca_cidades.sql
+?? supabase/migrations/20261203104503_ed_ca_vinculos.sql
+?? supabase/migrations/20261203104504_ed_ca_moderacao.sql
+?? supabase/migrations/20261203104505_ed_ca_agenda.sql
+?? supabase/migrations/20261203104506_ed_ca_leituras.sql
+?? tests/estacao-delivery-ca-ambiente.mjs
+?? tests/estacao-delivery-ca-browser.mjs
+?? tests/estacao-delivery-ca.mjs
+Main e Fase 1 locais
+## main...origin/main
+## codex/estacao-delivery-fase1-banco
+REMO
+## main...origin/main
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/main
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/aceite-entry-limit
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/aceite-entry-limit
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-1a
+HEAD 1a5fc3a0e8beb56dab4f6da3694d9f20134a9aba
+branch refs/heads/codex/admin-central-1a
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-2
+HEAD 047fd7b6cc2513df66cffdae045be5d3e52c176e
+branch refs/heads/codex/admin-central-2
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/cardapio-adicionais
+HEAD 392d93cd222a69b554c025158e84e1022e6394c5
+branch refs/heads/codex/cardapio-adicionais
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/confirmacao-recuperacao-email
+HEAD 5a4e6a125ffb7e37654f1475729f97f04fe339c3
+branch refs/heads/codex/confirmacao-recuperacao-email
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/design-painel
+HEAD bcec81ae57dc2966661d0b413402399339da2af2
+branch refs/heads/codex/design-painel
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-numeracao
+HEAD e11034d9e6ea4828d5cdf0e039831861d2c79011
+branch refs/heads/codex/entrega-numeracao
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase1-banco
+HEAD 2eb3dc65d72ec354f324ad1d058269e2c7d22bec
+branch refs/heads/codex/estacao-delivery-fase1-banco
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase2-ca
+HEAD 2eb3dc65d72ec354f324ad1d058269e2c7d22bec
+branch refs/heads/codex/estacao-delivery-fase2-ca
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fix-limite-funcoes-4a
+HEAD 40ba583744b7c8cb6a68e505c718674b7bc0e526
+branch refs/heads/codex/fix-limite-funcoes-4a
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fixture-painel-central-1b
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/fixture-painel-central-1b
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2
+HEAD d7cd60547508c8127009e832f9d4203fbbd55957
+branch refs/heads/codex/governanca-lote-2
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/impressao-kds
+HEAD 738afd1d58e41b2e02ce3b6aa3da76212fbfcff7
+branch refs/heads/codex/impressao-kds
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase1
+HEAD f165944a00fcb27ce0013cfef67fb598bf098c40
+detached
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase2
+HEAD 7d09d3912e28606282bf618e35ce608cd9e2d180
+detached
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-6x-pos-pagamento
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-cartao-6x-pos-pagamento
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-contrato-orders
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-cartao-contrato-orders
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-apro
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-pix-apro
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-piloto
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-pix-piloto
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenciamento-documento-fiscal
+HEAD 93f42a63ed25cbb0af45f5e887af3aba0a24b1d2
+branch refs/heads/codex/licenciamento-documento-fiscal
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/REMO
+HEAD ad6b49ce81b783c5b7571a046a9a074173d2f010
+branch refs/heads/main
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/correcao-remo-prerollout
+HEAD 2b0f38897ee8f47b86186ef12a801349cb691790
+branch refs/heads/codex/correcao-remo-prerollout
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-sem-cobranca-remo
+HEAD df3a625b58384ef5ed45909202362e422deb8e0d
+branch refs/heads/codex/entrega-sem-cobranca-remo
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador
+HEAD 3dcdedf172eeb456d4f33bf4e01ba9ba97a5368c
+branch refs/heads/codex/fcm-entregador
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador-fixes
+HEAD fd2c2c6c5a58f3804f773f458af043fc629621a2
+branch refs/heads/codex/fcm-entregador-fixes
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2-remo
+HEAD c17ecb010a56d49e5dde6a17fbc9ace0bdb20063
+branch refs/heads/codex/governanca-lote-2
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/login-multiloja-fase3-remo
+HEAD e11785d40be71aaf8bf9715fcd6862b6cea709fb
+branch refs/heads/codex/login-multiloja-fase3-remo
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/portal-pwa
+HEAD 9c8b0333c76a3048bf409fa8e48e8478d599c7cf
+branch refs/heads/codex/portal-pwa
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/remo-numero-pedido
+HEAD 146bb276e13631f56776f5f16e6a242f79c6dea5
+branch refs/heads/codex/numero-pedido-loja
+Functions por fonte: principal 12 com delta 0; Central 7 → 8
+Linhas | SHA-256 | Arquivo
+76 c61d290d0416b0f2c459e865e502399a5e1d0b5f67a86983fc83aba42462f893 central/api/central/estacao-delivery.mjs
+22 caeeb20a0cb8223c873c54e65cfde005e1371d28127ad4843e0c4d8bde9bbe74 central/lib/estacao-delivery-ibge.mjs
+44 047a70d3cf223814e8a659b644cea560a493dd59b887b967eb2697cae201561d central/public/central.mjs
+75 e8ad4fd9d6225acaf14a39cd169292c5cb848d15fa02fcf53669e719fa813940 central/public/dados/central.mjs
+18 4febf5d96cf863998eb3d7a3bce8f83494269d01f58f4ca31b108c4d1661bc24 central/public/estacao-delivery.css
+5 58cfb0df729f28329964585c8c03769bd48ee30ce5e0cdcf0ba3d9c82022a455 central/public/estacao-delivery/dados/ca.mjs
+106 8a2e392e89b7506134a547053ded392f8dea185bdfaacc7246f425acc410262d central/public/estacao-delivery/interface/agenda.mjs
+63 d2a2cef6bd255f7b2f8548108e34b08c8e11b31f808f5c283ff6038f6cc575c4 central/public/estacao-delivery/interface/cidades.mjs
+98 f5d4c5dfef5bb7588739bd6e78e4b993df85ca5d5694ab64a2a7f3e18f974652 central/public/estacao-delivery/interface/componentes.mjs
+41 4163265f533556c01f578792e74d4bf5a472c4dcd06d26c2fe7ec4c74e5cdae3 central/public/estacao-delivery/interface/leituras.mjs
+91 2860a8acb34f64ac51e26e1d27872efcfba2887803b20e94100b892696d94085 central/public/estacao-delivery/interface/lojas.mjs
+43 b32be7569ec13018ee14d149b5f7956c51631581f8b92a86f01ffa0b55cfc097 central/public/estacao-delivery/interface/moderacao.mjs
+129 5bba7bb77d7101c3ddd9e686834eac571d3f4df9e4e05847ffb3fd3eecc063d0 central/public/estacao-delivery/interface/painel.mjs
+19 5f9c3418338db621f5fa9588727015b8511886f4f9edb7b48922f6bf4bbc964f central/public/estacao-delivery/regras/horarios.mjs
+17 bd829a78f825a609f5a092d961fbe47ef22f57bbefa4de0c1338bdc5e6af8aa8 central/vercel.json
+85 e8ca67a849ecdc45b0b13f34ba043d62a50aae37207fa711afb11c511d3945ac supabase/migrations/20261203104501_ed_ca_controle.sql
+81 0a68eb25f70a7eb0d78a751336bd0966b535688bfe0de6080d56922c1e02c61c supabase/migrations/20261203104502_ed_ca_cidades.sql
+105 3f4278debc1eac4cabbb4bd6377459d98940f704570cdb067c07b2580ee48c6c supabase/migrations/20261203104503_ed_ca_vinculos.sql
+105 4cb8f065b5c4d331fed1423c2ea810690562ef65d287b172e3d9140f9da449f7 supabase/migrations/20261203104504_ed_ca_moderacao.sql
+110 529d35a717b94bb9a45651562dd7e9454c34a9a1e8a541f965178ad3dd75acaf supabase/migrations/20261203104505_ed_ca_agenda.sql
+30 ef3bf148a4fd20d849a25ffe8f1d3758a2c126b6c65837a560e7c51122f3fec5 supabase/migrations/20261203104506_ed_ca_leituras.sql
+144 7e77c029e5cc16b81e2e8fb803828cece9fa44fe99362b65546f9ba3355257ec tests/estacao-delivery-ca-ambiente.mjs
+70 79671d2dcc91888f04a52e0cdad2db1ea724755727cda696385a1336afb159e0 tests/estacao-delivery-ca-browser.mjs
+140 7a7510e2b72fd6506e12a92b40afdd59fa329d7e7ad49a02ae79511ef1a5f393 tests/estacao-delivery-ca.mjs
+Consumidores e contratos
+central/api/central/estacao-delivery.mjs:5:  contexto: ["ed_ca_contexto"],
+central/api/central/estacao-delivery.mjs:6:  cidades: ["ed_ca_cidades"],
+central/api/central/estacao-delivery.mjs:8:  lojas: ["ed_ca_lojas", "busca", "cidade", "pagina"],
+central/api/central/estacao-delivery.mjs:14:  previa: ["ed_ca_ler_preview", "token"],
+central/api/central/estacao-delivery.mjs:17:  publicar: ["ed_ca_publicar", "empresa", "revisao", "estado", "motivo", "requisicao"],
+central/api/central/estacao-delivery.mjs:21:  trilha: ["ed_ca_trilha", "pagina"],
+central/public/central.mjs:4:import { painelEd } from "./estacao-delivery/interface/painel.mjs";
+central/public/central.mjs:11:const ed = painelEd(() => {
+central/public/dados/central.mjs:75:export { chamar as chamarCentral };
+central/public/estacao-delivery/dados/ca.mjs:1:import { chamarCentral } from "../../dados/central.mjs";
+central/public/estacao-delivery/dados/ca.mjs:4:  return chamarCentral("estacao-delivery", "POST", { acao, dados });
+central/public/estacao-delivery/interface/painel.mjs:8:const caminhoPrevia = "/estacao-delivery/previa";
+central/public/estacao-delivery/interface/painel.mjs:22:export function painelEd(aoAbrir, sair) {
+central/vercel.json:4:  "rewrites": [{ "source": "/estacao-delivery/previa", "destination": "/index.html" }],
+central/vercel.json:6:    "source": "/estacao-delivery/previa",
+supabase/migrations/20261203103004_ed_autorizacao.sql:128:create function public.ed_ca_ler_preview(p_token text)
+supabase/migrations/20261203103004_ed_autorizacao.sql:150:  public.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
+supabase/migrations/20261203103004_ed_autorizacao.sql:153:  public.ed_ca_ler_preview(text) to authenticated;
+supabase/migrations/20261203104501_ed_ca_controle.sql:39:create function public.ed_ca_contexto()
+supabase/migrations/20261203104501_ed_ca_controle.sql:83:revoke all on function public.ed_ca_contexto() from public,anon,authenticated,service_role;
+supabase/migrations/20261203104501_ed_ca_controle.sql:84:grant execute on function public.ed_ca_contexto() to authenticated;
+supabase/migrations/20261203104502_ed_ca_cidades.sql:11:create function public.ed_ca_cidades()
+supabase/migrations/20261203104502_ed_ca_cidades.sql:15:  if not (public.ed_ca_contexto()->>'ativa')::boolean then raise insufficient_privilege; end if;
+supabase/migrations/20261203104502_ed_ca_cidades.sql:75:revoke all on function public.ed_ca_cidade_autor(),public.ed_ca_cidades(),
+supabase/migrations/20261203104502_ed_ca_cidades.sql:78:grant execute on function public.ed_ca_cidade_autor(),public.ed_ca_cidades(),
+supabase/migrations/20261203104503_ed_ca_vinculos.sql:4:create function public.ed_ca_lojas(p_busca text,p_cidade uuid,p_pagina integer)
+supabase/migrations/20261203104503_ed_ca_vinculos.sql:7:declare caps jsonb := public.ed_ca_contexto()->'capacidades';
+supabase/migrations/20261203104503_ed_ca_vinculos.sql:28:  caps jsonb := public.ed_ca_contexto()->'capacidades';
+supabase/migrations/20261203104503_ed_ca_vinculos.sql:101:revoke all on function public.ed_ca_lojas(text,uuid,integer),public.ed_ca_loja(uuid,uuid),
+supabase/migrations/20261203104503_ed_ca_vinculos.sql:103:grant execute on function public.ed_ca_lojas(text,uuid,integer),public.ed_ca_loja(uuid,uuid),
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:49:create function public.ed_ca_publicar(p_empresa uuid,p_revisao bigint,p_estado text,p_motivo text,p_requisicao uuid)
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:81:  public.ed_ca_publicar(uuid,bigint,text,text,uuid) from public,anon,authenticated,service_role;
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:83:  public.ed_ca_publicar(uuid,bigint,text,text,uuid) to authenticated;
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:84:alter function public.ed_ca_ler_preview(text) set schema ed_privado;
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:85:revoke all on function ed_privado.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:86:create function public.ed_ca_ler_preview(p_token text)
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:89:  campos jsonb := ed_privado.ed_ca_ler_preview(p_token);
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:102:revoke all on function public.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
+supabase/migrations/20261203104504_ed_ca_moderacao.sql:103:grant execute on function public.ed_ca_ler_preview(text) to authenticated;
+supabase/migrations/20261203104506_ed_ca_leituras.sql:14:create function public.ed_ca_trilha(p_pagina integer)
+supabase/migrations/20261203104506_ed_ca_leituras.sql:28:revoke all on function public.ed_ca_trilha(integer),public.ed_ca_metricas(date,date) from public,anon,authenticated,service_role;
+supabase/migrations/20261203104506_ed_ca_leituras.sql:29:grant execute on function public.ed_ca_trilha(integer),public.ed_ca_metricas(date,date) to authenticated;
+tests/estacao-delivery-ca-ambiente.mjs:18:const pgLista = new Set(["ed_ca_cidades", "ed_ca_lojas", "ed_ca_envios", "ed_ca_trilha", "ed_ca_metricas"]);
+tests/estacao-delivery-ca-ambiente.mjs:116:  const nome = ["/", "/estacao-delivery/previa"].includes(rota) ? "/index.html" : rota;
+tests/estacao-delivery-ca-ambiente.mjs:122:      ...(rota === "/estacao-delivery/previa" && { "X-Robots-Tag": "noindex, nofollow" }) });

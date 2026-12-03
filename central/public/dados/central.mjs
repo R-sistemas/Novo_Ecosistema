@@ -71,3 +71,5 @@ const rotaRecebedorMP = empresa => "credencial-mp?" + new URLSearchParams({ empr
 export const lerRecebedorMP = (empresa, ambiente) =>
   chamar(rotaRecebedorMP(empresa) + "&" + new URLSearchParams({ ambiente }), "GET");
 export const aprovarRecebedorMP = (empresa, dados) => chamar(rotaRecebedorMP(empresa), "POST", dados);
+
+export { chamar as chamarCentral };

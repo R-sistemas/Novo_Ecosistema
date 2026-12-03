@@ -1,0 +1,18 @@
+#estacao-delivery-ca .ed-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+#estacao-delivery-ca .ed-bloco { margin-bottom: 1rem; }
+#estacao-delivery-ca .ed-grupo { border: 1px solid var(--borda, #d7dfe8); border-radius: .5rem; padding: .75rem; }
+#estacao-delivery-ca .ed-grupo summary { cursor: pointer; font-weight: 650; }
+#estacao-delivery-ca .ed-grupo > :not(summary) { margin-top: .75rem; }
+#estacao-delivery-ca .ed-form { align-items: start; margin: 0 0 1rem; }
+#estacao-delivery-ca .ed-form textarea { font: inherit; min-height: 4rem; }
+#estacao-delivery-ca .ed-estado:empty { display: none; }
+#estacao-delivery-ca .ed-tabela { max-width: 100%; overflow: auto; }
+#estacao-delivery-ca .ed-turnos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .75rem; }
+#estacao-delivery-ca .ed-dia { min-width: 0; display: grid; gap: .4rem; border: 1px solid var(--borda, #d7dfe8); border-radius: .5rem; }
+#estacao-delivery-ca .ed-dia input { min-width: 0; }
+#estacao-delivery-ca pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#estacao-delivery-ca li > button { margin: .25rem; }
+@media (max-width: 420px) {
+  #estacao-delivery-ca .ed-nav button { flex: 1 0 auto; }
+  #estacao-delivery-ca .ed-tabela .rotulo { display: inline-block; margin-inline-end: .35rem; }
+}
