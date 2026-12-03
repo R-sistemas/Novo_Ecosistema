@@ -4,7 +4,10 @@ import { alteracoesPreferencias, imagens, validarPreferencias } from "../regras/
 import { otimizarImagemAparencia } from "../../imagens-cardapio.mjs";
 import { renderizarPrevia } from "./previa-preferencias.mjs";
 
+import { prepararEdCg } from "../../estacao-delivery/interface/painel-cg.mjs";
+
 export function prepararPreferencias(area,avisar) {
+  const abrirEd = prepararEdCg(area);
   const form = area.querySelector("form");
   const campos = form.elements;
   const grupos = [...form.querySelectorAll("fieldset")];
@@ -115,6 +118,7 @@ export function prepararPreferencias(area,avisar) {
   };
 
   return async loja => {
+    void abrirEd(loja);
     const atual = ++versao;
     empresa = loja;
     original = menu = undefined;

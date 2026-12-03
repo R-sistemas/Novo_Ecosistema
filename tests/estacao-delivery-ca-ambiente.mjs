@@ -19,12 +19,13 @@ const pgLista = new Set(["ed_ca_cidades", "ed_ca_lojas", "ed_ca_envios", "ed_ca_
 
 function resposta(dados, status = 200) { return Response.json(dados, { status }); }
 
-async function iniciarBanco() {
+export async function iniciarBanco() {
   const { PGlite } = require(process.env.PAINEL_PGLITE_MODULE ??
     join(ferramentas, "firebase-remo/node_modules/@electric-sql/pglite"));
   const db = new PGlite();
   await db.exec(await readFile(join(projeto,
     "_arquivo_morto/painel-evidencia-historico/homologacao-local-stack/auth-fixture.sql"), "utf8"));
+  await db.exec("create schema storage; create table storage.buckets(id text primary key,name text,public bool,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(bucket_id text,name text,primary key(bucket_id,name)); alter table storage.objects enable row level security");
   const pasta = join(raiz, "supabase", "migrations");
   for (const nome of (await readdir(pasta)).filter(n => n.endsWith(".sql")).sort()) {
     try { await db.exec(await readFile(join(pasta, nome), "utf8")); }

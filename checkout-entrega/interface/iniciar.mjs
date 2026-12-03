@@ -10,7 +10,10 @@ import { configurarFreteAlterado } from "./frete-alterado.mjs";
 import { configurarEventos } from "./eventos.mjs";
 import { configurarConfirmacao } from "./confirmacao.mjs";
 
+import { prepararRecebimento } from "../../estacao-delivery/interface/checkout-retirada.mjs";
+
 export async function iniciarCheckoutEntrega(opcoes) {
+  const seletor = opcoes.recebimento && document.getElementById("tipo-entrega");
   const dadosSalvos = carregarDados(opcoes.slug);
   const ctx = { ...opcoes, dadosSalvos, ...montarEstrutura(), estado: criarEstadoCheckout(dadosSalvos) };
   Object.assign(ctx, await consultarMetodos(ctx.slug));
@@ -37,4 +40,8 @@ export async function iniciarCheckoutEntrega(opcoes) {
   configurarFreteAlterado(ctx);
   configurarEventos(ctx);
   configurarConfirmacao(ctx);
+  if (seletor) prepararRecebimento({
+    estrutura: ctx, opcoes: opcoes.recebimento, seletor, slug: ctx.slug,
+    carrinho: ctx.carrinho, aoRetirar: opcoes.aoRetirar
+  });
 }

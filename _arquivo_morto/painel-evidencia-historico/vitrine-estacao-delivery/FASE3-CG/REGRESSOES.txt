@@ -1,0 +1,17 @@
+Regressões locais observadas no código da Fase 3
+
+tests/estacao-delivery-ca.mjs (ED_SO_SQL=1) — 1 suíte aprovada
+- Flags desligadas, capacidades negativas, sessão CA e MFA.
+- Vínculo, CAS, rejeição de empresa errada, prévia expirada ou revogada,
+  aprovação, publicação, reprovação, retirada com endereço validado,
+  agenda, suspensão refletida, métricas, auditoria e rollback.
+
+tests/cardapio-fluxo.mjs — 17 cenários aprovados em Chromium
+- Retirada legada, mesa, Pix, retomada, entrega, catálogo vazio, crédito,
+  repetição de Pix, loja fechada, multiloja e aviso de KDS.
+- Fluxos de cartão e Pix usam fixtures e respostas simuladas.
+
+tests/checkout-entrega-fluxo.mjs — 14 cenários aprovados em Chrome
+- Validação, Pix, dinheiro, crédito, configuração de crédito alterada,
+  alteração de frete, conflito, repetição, métodos, pino, memória,
+  limpeza e armazenamento, com provedores simulados.

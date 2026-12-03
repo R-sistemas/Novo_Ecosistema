@@ -1,0 +1,21 @@
+Aplicada 20261203104501_ed_ca_controle.sql
+Aplicada 20261203104502_ed_ca_cidades.sql
+Aplicada 20261203104503_ed_ca_vinculos.sql
+Aplicada 20261203104504_ed_ca_moderacao.sql
+Aplicada 20261203104505_ed_ca_agenda.sql
+Aplicada 20261203104506_ed_ca_leituras.sql
+PASS flags desligadas preservam o JSON do cardápio, pedido legado e interface GC
+PASS recodificação WebP, EXIF removido, leitura privada e recusa de SVG, arquivo inválido e troca de empresa
+PASS ficha, rascunho, CAS, envio idempotente, prévia CA, aprovação, nova revisão e reprovação com motivo
+PASS agenda em dois turnos, virada de dia, feriado, CAS e fechamento imediato
+PASS Chrome 360 e 1280 na própria Gestão Comercial, formulário, agenda e upload pela interface
+PASS QR mesa, retirada off/on com endereço validado, isolamento do endereço e replay
+✔ Estação Delivery na Gestão Comercial com banco descartável (116594.8031ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 118998.7242

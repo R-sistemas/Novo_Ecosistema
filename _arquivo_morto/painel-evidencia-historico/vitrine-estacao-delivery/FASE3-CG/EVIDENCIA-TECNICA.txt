@@ -1,0 +1,260 @@
+Estado Git da Fase 3
+
+## codex/estacao-delivery-fase3-cg
+ M .gitignore
+ M admin/interface/preferencias.mjs
+ M api/foto-cardapio.mjs
+ M cardapio/interface/iniciar.mjs
+ M central/api/central/estacao-delivery.mjs
+ M central/public/estacao-delivery/interface/moderacao.mjs
+ M checkout-entrega/interface/apresentacao.mjs
+ M checkout-entrega/interface/eventos.mjs
+ M checkout-entrega/interface/iniciar.mjs
+ M tests/estacao-delivery-ca-ambiente.mjs
+?? central/lib/estacao-delivery-midia.mjs
+?? estacao-delivery/
+?? lib/ed-imagem.mjs
+?? lib/ed-midia.mjs
+?? package-lock.json
+?? package.json
+?? supabase/migrations/20261203110001_ed_cg_fichas.sql
+?? supabase/migrations/20261203110002_ed_cg_agenda.sql
+?? supabase/migrations/20261203110003_ed_cg_midias.sql
+?? supabase/migrations/20261203110004_ed_retirada_checkout.sql
+?? tests/estacao-delivery-cg-ambiente.mjs
+?? tests/estacao-delivery-cg-browser.mjs
+?? tests/estacao-delivery-cg.mjs
+
+
+Commit local da Fase 2
+
+a4d966b76eee051a84257125f1c3d5e91a4775d2 Integra a Estação Delivery à Central Administrativa
+
+
+Estado Git da Fase 2
+
+## codex/estacao-delivery-fase2-ca
+
+
+Estado Git do Novo_Ecosistema
+
+## main...origin/main
+
+
+Worktrees do Novo_Ecosistema
+
+C:/Users/RAFAEL_C/Desktop/Ecosistema                                                           0cbd493 [main]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/aceite-entry-limit               0cbd493 [codex/aceite-entry-limit]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-1a                 1a5fc3a [codex/admin-central-1a]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-2                  047fd7b [codex/admin-central-2]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/cardapio-adicionais              392d93c [codex/cardapio-adicionais]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/confirmacao-recuperacao-email    5a4e6a1 [codex/confirmacao-recuperacao-email]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/design-painel                    bcec81a [codex/design-painel]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-numeracao                e11034d [codex/entrega-numeracao]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase1-banco     2eb3dc6 [codex/estacao-delivery-fase1-banco]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase2-ca        a4d966b [codex/estacao-delivery-fase2-ca]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase3-cg        a4d966b [codex/estacao-delivery-fase3-cg]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fix-limite-funcoes-4a            40ba583 [codex/fix-limite-funcoes-4a]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fixture-painel-central-1b        0cbd493 [codex/fixture-painel-central-1b]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2                d7cd605 [codex/governanca-lote-2]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/impressao-kds                    738afd1 [codex/impressao-kds]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase1     f165944 (detached HEAD)
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase2     7d09d39 (detached HEAD)
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-6x-pos-pagamento  0cbd493 [codex/licenca-cartao-6x-pos-pagamento]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-contrato-orders   0cbd493 [codex/licenca-cartao-contrato-orders]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-apro                 0cbd493 [codex/licenca-pix-apro]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-piloto               0cbd493 [codex/licenca-pix-piloto]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenciamento-documento-fiscal   93f42a6 [codex/licenciamento-documento-fiscal]
+
+
+Estado Git da REMO
+
+## main...origin/main
+
+
+Worktrees da REMO
+
+C:/Users/RAFAEL_C/Desktop/Ecosistema/REMO                                                 ad6b49c [main]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/correcao-remo-prerollout    2b0f388 [codex/correcao-remo-prerollout]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-sem-cobranca-remo   df3a625 [codex/entrega-sem-cobranca-remo]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador              3dcdedf [codex/fcm-entregador]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador-fixes        fd2c2c6 [codex/fcm-entregador-fixes]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2-remo      c17ecb0 [codex/governanca-lote-2]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/login-multiloja-fase3-remo  e11785d [codex/login-multiloja-fase3-remo]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/portal-pwa                  9c8b033 [codex/portal-pwa]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/remo-numero-pedido          146bb27 [codex/numero-pedido-loja]
+
+
+Functions raiz (12)
+
+api/asaas-quiosque-webhook.mjs
+api/cadastrar-operador.mjs
+api/checkout-credito-mercado-pago-quiosque.mjs
+api/checkout-credito-mercado-pago-teste.mjs
+api/checkout-pix-mercado-pago-quiosque.mjs
+api/checkout-pix-mercado-pago-teste.mjs
+api/checkout-pix-quiosque.mjs
+api/checkout-pix-sandbox.mjs
+api/foto-cardapio.mjs
+api/mercado-pago-empresa.mjs
+api/mercado-pago-quiosque-webhook.mjs
+api/mercado-pago-teste-webhook.mjs
+
+Functions Central (8)
+
+central/api/central/ativar-gestor.mjs
+central/api/central/auditoria.mjs
+central/api/central/credencial-mp.mjs
+central/api/central/empresas.mjs
+central/api/central/estacao-delivery.mjs
+central/api/central/licencas.mjs
+central/api/central/onboarding.mjs
+central/api/central/sessao.mjs
+
+Linhas por arquivo novo ou alterado
+
+.gitignore 6
+admin/interface/preferencias.mjs 144
+api/foto-cardapio.mjs 33
+cardapio/interface/iniciar.mjs 126
+central/api/central/estacao-delivery.mjs 82
+central/lib/estacao-delivery-midia.mjs 16
+central/public/estacao-delivery/interface/moderacao.mjs 58
+checkout-entrega/interface/apresentacao.mjs 64
+checkout-entrega/interface/eventos.mjs 55
+checkout-entrega/interface/iniciar.mjs 47
+estacao-delivery/cg.css 15
+estacao-delivery/dados/cg.mjs 29
+estacao-delivery/dados/checkout.mjs 6
+estacao-delivery/interface/agenda-cg.mjs 105
+estacao-delivery/interface/checkout-retirada.mjs 103
+estacao-delivery/interface/componentes-cg.mjs 53
+estacao-delivery/interface/ficha-cg.mjs 96
+estacao-delivery/interface/painel-cg.mjs 43
+estacao-delivery/regras/agenda-cg.mjs 23
+estacao-delivery/regras/ficha-cg.mjs 36
+estacao-delivery/regras/recebimento.mjs 4
+lib/ed-imagem.mjs 33
+lib/ed-midia.mjs 71
+package-lock.json 647
+package.json 5
+supabase/migrations/20261203110001_ed_cg_fichas.sql 202
+supabase/migrations/20261203110002_ed_cg_agenda.sql 212
+supabase/migrations/20261203110003_ed_cg_midias.sql 53
+supabase/migrations/20261203110004_ed_retirada_checkout.sql 79
+tests/estacao-delivery-ca-ambiente.mjs 145
+tests/estacao-delivery-cg-ambiente.mjs 113
+tests/estacao-delivery-cg-browser.mjs 116
+tests/estacao-delivery-cg.mjs 141
+
+git diff --check
+
+OK
+
+git apply --check contra a Fase 2
+
+OK
+
+node --check em todos os módulos mjs alterados
+
+OK
+
+Consumidores e contratos verificados com git grep
+
+admin/interface/preferencias.mjs:7:import { prepararEdCg } from "../../estacao-delivery/interface/painel-cg.mjs";
+admin/interface/preferencias.mjs:10:  const abrirEd = prepararEdCg(area);
+api/foto-cardapio.mjs:4:  if (req.query?.ed_midia === "1") return (await import("../lib/ed-midia.mjs")).midiaEd(req, res);
+cardapio/interface/iniciar.mjs:12:import { opcoesRecebimento } from "../../estacao-delivery/regras/recebimento.mjs";
+cardapio/interface/iniciar.mjs:80:    const recebimento = opcoesRecebimento(menu.ed_checkout, ctx.p_mesa);
+central/api/central/estacao-delivery.mjs:4:import { carregarImagemPrevia } from "../../lib/estacao-delivery-midia.mjs";
+central/api/central/estacao-delivery.mjs:17:  midiaPrevia: ["ed_ca_ler_preview", "token"],
+central/api/central/estacao-delivery.mjs:71:    const previa = acao === "previa" || acao === "midiaPrevia";
+central/api/central/estacao-delivery.mjs:77:    if (acao === "midiaPrevia" && resposta.ok) return await carregarImagemPrevia(res, await resposta.json(), dados.tipo);
+central/lib/estacao-delivery-midia.mjs:9:  const r = await supabase("/storage/v1/object/authenticated/ed-rascunhos/" + objeto, {
+central/public/estacao-delivery/interface/moderacao.mjs:30:    const { imagem } = await operar("midiaPrevia", { token, tipo });
+checkout-entrega/interface/iniciar.mjs:13:import { prepararRecebimento } from "../../estacao-delivery/interface/checkout-retirada.mjs";
+checkout-entrega/interface/iniciar.mjs:43:  if (seletor) prepararRecebimento({
+estacao-delivery/dados/cg.mjs:3:export const contextoCg = (empresa, signal) => executar("ed_cg_contexto", { p_empresa: empresa }, signal);
+estacao-delivery/dados/cg.mjs:4:export const lerFicha = empresa => executar("ed_cg_ficha", { p_empresa: empresa });
+estacao-delivery/dados/cg.mjs:5:export const salvarFicha = (empresa, base, dados, enviar, requisicao) => executar("ed_cg_salvar_ficha", {
+estacao-delivery/dados/cg.mjs:8:export const lerAgenda = empresa => executar("ed_cg_agenda", { p_empresa: empresa });
+estacao-delivery/dados/cg.mjs:13:export const comandoAgenda = (empresa, revisao, dados, requisicao) => executar("ed_cg_comando", {
+estacao-delivery/dados/cg.mjs:17:export const excecaoAgenda = (empresa, revisao, dados, requisicao) => executar("ed_cg_excecao", {
+estacao-delivery/dados/cg.mjs:22:export const lerMidia = (empresa, chave) => executarApi("foto-cardapio?ed_midia=1", { empresa, chave });
+estacao-delivery/dados/cg.mjs:28:  return executarApi("foto-cardapio?ed_midia=1", { empresa, imagem: btoa(binario) });
+estacao-delivery/dados/checkout.mjs:3:export const enderecoRetirada = (slug, pedido = null) => executar("ed_checkout_retirada", { p_slug: slug, p_pedido: pedido });
+estacao-delivery/dados/checkout.mjs:4:export const enviarRetirada = (slug, id, cliente, itens) => executar("ed_enviar_retirada", {
+estacao-delivery/interface/checkout-retirada.mjs:14:export function prepararRecebimento({ estrutura, opcoes, seletor, slug, carrinho, aoRetirar }) {
+estacao-delivery/interface/painel-cg.mjs:6:export function prepararEdCg(area) {
+estacao-delivery/regras/recebimento.mjs:1:export function opcoesRecebimento(capacidades, mesa) {
+lib/ed-midia.mjs:3:import { validarImagemEd } from "./ed-imagem.mjs";
+lib/ed-midia.mjs:11:  const r = await rpc(chamar, "ed_cg_midia_acesso", { p_empresa: empresa, p_chave: chave });
+lib/ed-midia.mjs:38:      const r = await storage("authenticated/ed-rascunhos/" + esperado, { headers });
+lib/ed-midia.mjs:50:    const envio = await storage("ed-rascunhos/" + empresa.toLowerCase() + "/" + id + ".webp", {
+supabase/migrations/20261203110001_ed_cg_fichas.sql:68:create function public.ed_cg_contexto(p_empresa uuid)
+supabase/migrations/20261203110001_ed_cg_fichas.sql:73:  agenda boolean := ed_privado.flag_ativa(p_empresa,'ed_agenda');
+supabase/migrations/20261203110001_ed_cg_fichas.sql:88:create function public.ed_cg_ficha(p_empresa uuid)
+supabase/migrations/20261203110001_ed_cg_fichas.sql:129:create function public.ed_cg_salvar_ficha(p_empresa uuid,p_base bigint,p_dados jsonb,p_enviar boolean,p_requisicao uuid)
+supabase/migrations/20261203110001_ed_cg_fichas.sql:179:  ed_privado.cg_endereco(jsonb),public.ed_cg_contexto(uuid),public.ed_cg_ficha(uuid),
+supabase/migrations/20261203110001_ed_cg_fichas.sql:180:  public.ed_cg_salvar_ficha(uuid,bigint,jsonb,boolean,uuid) from public,anon,authenticated,service_role;
+supabase/migrations/20261203110001_ed_cg_fichas.sql:181:grant execute on function public.ed_cg_contexto(uuid),public.ed_cg_ficha(uuid),
+supabase/migrations/20261203110001_ed_cg_fichas.sql:182:  public.ed_cg_salvar_ficha(uuid,bigint,jsonb,boolean,uuid) to authenticated;
+supabase/migrations/20261203110002_ed_cg_agenda.sql:6:    when 'CG' then ed_privado.cg_autor(p_empresa,'ed_agenda') end
+supabase/migrations/20261203110002_ed_cg_agenda.sql:53:    autor := ed_privado.cg_autor(p_empresa,'ed_agenda');
+supabase/migrations/20261203110002_ed_cg_agenda.sql:56:  if not ed_privado.flag_ativa(p_empresa,case when p_central then 'ed_ca' else 'ed_agenda' end)
+supabase/migrations/20261203110002_ed_cg_agenda.sql:58:  if not p_central then perform ed_privado.cg_autor(p_empresa,'ed_agenda'); end if;
+supabase/migrations/20261203110002_ed_cg_agenda.sql:171:create function public.ed_cg_comando(p_empresa uuid,p_revisao bigint,p_modo text,p_inicio timestamptz,p_fim timestamptz,p_motivo text,p_requisicao uuid)
+supabase/migrations/20261203110002_ed_cg_agenda.sql:176:create function public.ed_cg_excecao(p_empresa uuid,p_revisao bigint,p_dia date,p_tipo text,p_turnos jsonb,p_motivo text,p_requisicao uuid)
+supabase/migrations/20261203110002_ed_cg_agenda.sql:181:create function public.ed_cg_agenda(p_empresa uuid)
+supabase/migrations/20261203110002_ed_cg_agenda.sql:185:  perform ed_privado.cg_autor(p_empresa,'ed_agenda',false);
+supabase/migrations/20261203110002_ed_cg_agenda.sql:208:  public.ed_cg_agenda(uuid),public.ed_cg_comando(uuid,bigint,text,timestamptz,timestamptz,text,uuid),
+supabase/migrations/20261203110002_ed_cg_agenda.sql:209:  public.ed_cg_excecao(uuid,bigint,date,text,jsonb,text,uuid) from public,anon,authenticated,service_role;
+supabase/migrations/20261203110002_ed_cg_agenda.sql:210:grant execute on function public.ed_cg_agenda(uuid),public.ed_cg_comando(uuid,bigint,text,timestamptz,timestamptz,text,uuid),
+supabase/migrations/20261203110002_ed_cg_agenda.sql:211:  public.ed_cg_excecao(uuid,bigint,date,text,jsonb,text,uuid) to authenticated;
+supabase/migrations/20261203110003_ed_cg_midias.sql:4:  values('ed-rascunhos','ed-rascunhos',false,409600,array['image/webp']);
+supabase/migrations/20261203110003_ed_cg_midias.sql:7:  for all to anon,authenticated using(bucket_id <> 'ed-rascunhos')
+supabase/migrations/20261203110003_ed_cg_midias.sql:8:  with check(bucket_id <> 'ed-rascunhos');
+supabase/migrations/20261203110003_ed_cg_midias.sql:10:create function public.ed_cg_midia_acesso(p_empresa uuid,p_chave text default null)
+supabase/migrations/20261203110003_ed_cg_midias.sql:38:    or not exists(select 1 from storage.objects where bucket_id='ed-rascunhos' and name=objeto)
+supabase/migrations/20261203110003_ed_cg_midias.sql:49:revoke all on function public.ed_cg_midia_acesso(uuid,text),public.ed_servico_registrar_midia(uuid,uuid,text)
+supabase/migrations/20261203110003_ed_cg_midias.sql:51:grant execute on function public.ed_cg_midia_acesso(uuid,text) to authenticated;
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:25:create function public.ed_checkout_retirada(p_slug text,p_pedido uuid default null)
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:30:      and (not ed_privado.flag_ativa(e.id,'ed_agenda')
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:38:create function public.ed_enviar_retirada(p_slug text,p_id uuid,p_cliente text,p_itens jsonb)
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:52:  endereco := public.ed_checkout_retirada(p_slug,null);
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:75:revoke all on function ed_privado.exigir_modalidade_checkout(),public.ed_checkout_retirada(text,uuid),
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:76:  public.ed_enviar_retirada(text,uuid,text,jsonb),public.ver_cardapio(text) from public,anon,authenticated,service_role;
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:77:grant execute on function public.ver_cardapio(text),public.ed_checkout_retirada(text,uuid),
+supabase/migrations/20261203110004_ed_retirada_checkout.sql:78:  public.ed_enviar_retirada(text,uuid,text,jsonb) to anon,authenticated,service_role;
+tests/estacao-delivery-cg-ambiente.mjs:54:    const path = url.pathname.replace(/^\/storage\/v1\/object\/(authenticated\/)?ed-rascunhos\//, "");
+tests/estacao-delivery-cg-ambiente.mjs:58:      await db.query("insert into storage.objects values('ed-rascunhos',$1)", [path]);
+tests/estacao-delivery-cg-browser.mjs:60:    if (r.url().includes("/rpc/ed_checkout_retirada")) consultas.push("endereco");
+tests/estacao-delivery-cg.mjs:35:    const r = await fetch(h.url + "/api/foto-cardapio?ed_midia=1", {
+tests/estacao-delivery-cg.mjs:48:  assert.deepEqual(await ler("ed_cg_contexto", base), { ficha: false, agenda: false });
+tests/estacao-delivery-cg.mjs:60:  await db.query("update ed_privado.rollout set ed_cg=true, ed_agenda=true where cidade_id=$1", [cidade.id]);
+tests/estacao-delivery-cg.mjs:61:  assert.equal((await ler("ed_cg_contexto", base)).vinculada, true);
+tests/estacao-delivery-cg.mjs:62:  await ler("ed_cg_contexto", { p_empresa: outro }, 403);
+tests/estacao-delivery-cg.mjs:63:  await ler("ed_cg_ficha", { p_empresa: outro }, 403);
+tests/estacao-delivery-cg.mjs:64:  await ler("ed_cg_agenda", { p_empresa: outro }, 403);
+tests/estacao-delivery-cg.mjs:82:  const rascunho = await mutar("ed_cg_salvar_ficha", { p_base: 0, p_dados: ficha, p_enviar: false });
+tests/estacao-delivery-cg.mjs:84:  await mutar("ed_cg_salvar_ficha", { p_base: 0, p_dados: ficha, p_enviar: true }, 409);
+tests/estacao-delivery-cg.mjs:86:  assert.deepEqual(await ler("ed_cg_salvar_ficha", req), await ler("ed_cg_salvar_ficha", req));
+tests/estacao-delivery-cg.mjs:89:  assert.equal((await ca("midiaPrevia", { token, tipo: "logo" })).imagem, logo.imagem);
+tests/estacao-delivery-cg.mjs:91:  await ca("midiaPrevia", { token, tipo: "logo" }, 404);
+tests/estacao-delivery-cg.mjs:92:  assert.equal((await ler("ed_cg_ficha", base)).publicacao, "publicada");
+tests/estacao-delivery-cg.mjs:93:  await mutar("ed_cg_salvar_ficha", { p_base: 2, p_dados: { ...ficha, nome: "Revisão Fictícia" }, p_enviar: true });
+tests/estacao-delivery-cg.mjs:95:  const reprovada = await ler("ed_cg_ficha", base);
+tests/estacao-delivery-cg.mjs:110:  const revisaoAgenda = async () => (await ler("ed_cg_agenda", base)).revisao;
+tests/estacao-delivery-cg.mjs:112:  await mutar("ed_cg_excecao", feriado);
+tests/estacao-delivery-cg.mjs:115:  await mutar("ed_cg_comando", { p_revisao: await revisaoAgenda(), p_modo: "FECHADO", p_inicio: null, p_fim: fim, p_motivo: "Fechamento imediato" });
+tests/estacao-delivery-cg.mjs:116:  assert.equal((await ler("ed_cg_agenda", base)).efetivo, "pausa");
+tests/estacao-delivery-cg.mjs:117:  await mutar("ed_cg_comando", { p_revisao: await revisaoAgenda(), p_modo: "ABERTO", p_inicio: null, p_fim: fim, p_motivo: "Teste de pedido" });
+tests/estacao-delivery-cg.mjs:118:  assert.equal((await ler("ed_cg_agenda", base)).efetivo, "aberta");
+tests/estacao-delivery-cg.mjs:121:  assert.equal(await ler("ed_checkout_retirada", publico, 200, "anon"), null);
+tests/estacao-delivery-cg.mjs:122:  await ler("ed_enviar_retirada", pedido(), 403, "anon");
+tests/estacao-delivery-cg.mjs:130:  assert.equal(await ler("ed_checkout_retirada", publico, 200, "anon"), "Rua de Retirada Fictícia 90");
+tests/estacao-delivery-cg.mjs:132:  await ler("ed_enviar_retirada", retirada, 200, "anon");
+tests/estacao-delivery-cg.mjs:133:  await ler("ed_enviar_retirada", retirada, 200, "anon");
+tests/estacao-delivery-cg.mjs:135:  assert.equal(await ler("ed_checkout_retirada", consulta, 200, "anon"), "Rua de Retirada Fictícia 90");
+tests/estacao-delivery-cg.mjs:138:  assert.equal(await ler("ed_checkout_retirada", publico, 200, "anon"), null);
+tests/estacao-delivery-cg.mjs:139:  assert.equal(await ler("ed_checkout_retirada", consulta, 200, "anon"), "Rua de Retirada Fictícia 90");

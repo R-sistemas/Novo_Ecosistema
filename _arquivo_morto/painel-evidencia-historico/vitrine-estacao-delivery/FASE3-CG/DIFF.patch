@@ -1,0 +1,2614 @@
+diff --git a/.gitignore b/.gitignore
+index 216b92d..28e7c64 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -3,3 +3,4 @@
+ supabase/.temp/
+ REMO/
+ _arquivo_morto/
++node_modules/
+diff --git a/admin/interface/preferencias.mjs b/admin/interface/preferencias.mjs
+index f9b2d58..45634ab 100644
+--- a/admin/interface/preferencias.mjs
++++ b/admin/interface/preferencias.mjs
+@@ -4,7 +4,10 @@ import { alteracoesPreferencias, imagens, validarPreferencias } from "../regras/
+ import { otimizarImagemAparencia } from "../../imagens-cardapio.mjs";
+ import { renderizarPrevia } from "./previa-preferencias.mjs";
+ 
++import { prepararEdCg } from "../../estacao-delivery/interface/painel-cg.mjs";
++
+ export function prepararPreferencias(area,avisar) {
++  const abrirEd = prepararEdCg(area);
+   const form = area.querySelector("form");
+   const campos = form.elements;
+   const grupos = [...form.querySelectorAll("fieldset")];
+@@ -115,6 +118,7 @@ export function prepararPreferencias(area,avisar) {
+   };
+ 
+   return async loja => {
++    void abrirEd(loja);
+     const atual = ++versao;
+     empresa = loja;
+     original = menu = undefined;
+diff --git a/api/foto-cardapio.mjs b/api/foto-cardapio.mjs
+index e4042b1..d95910a 100644
+--- a/api/foto-cardapio.mjs
++++ b/api/foto-cardapio.mjs
+@@ -1,6 +1,7 @@
+ import manifestCardapio from "../lib/manifest-cardapio.mjs";
+ 
+ export default async function handler(req, res) {
++  if (req.query?.ed_midia === "1") return (await import("../lib/ed-midia.mjs")).midiaEd(req, res);
+   if (req.method !== "GET") return res.status(405).end();
+   if (["1","retirada"].includes(req.query?.manifesto)) return manifestCardapio(req, res);
+   const { id, v } = req.query ?? {};
+diff --git a/cardapio/interface/iniciar.mjs b/cardapio/interface/iniciar.mjs
+index c218762..7b7c6de 100644
+--- a/cardapio/interface/iniciar.mjs
++++ b/cardapio/interface/iniciar.mjs
+@@ -9,6 +9,9 @@ import { configurarFrete } from "./frete.mjs";
+ import { configurarPagamento } from "./pagamento.mjs";
+ import { configurarEnvio } from "./envio.mjs";
+ import { mostrarDestinoPedido } from "./rolagem-pedido.mjs";
++import { opcoesRecebimento } from "../../estacao-delivery/regras/recebimento.mjs";
++import { enderecoRetirada } from "../../estacao-delivery/dados/checkout.mjs";
++import { mostrarEnderecoConfirmado } from "../../estacao-delivery/interface/checkout-retirada.mjs";
+ const el = id => document.getElementById(id);
+ 
+ export function iniciarCardapio() {
+@@ -49,6 +52,12 @@ export function iniciarCardapio() {
+     const pedidoRetomado = await ctx.retomarPedidoMesa();
+     if (ctx.p_id) {
+       el("acompanhar").hidden = false;
++      if (!ctx.p_mesa && ctx.parametros.get("retirada") === "sim") {
++        const endereco = await enderecoRetirada(ctx.p_slug, ctx.p_id).catch(() => null);
++        if (endereco) mostrarEnderecoConfirmado(endereco);
++        await ctx.acompanhar(pedidoRetomado);
++        return;
++      }
+       if (await ctx.acompanhar(pedidoRetomado) && !ctx.creditoTeste && !ctx.creditoQuiosque) await ctx.mostrarPix({ p_slug: ctx.p_slug, p_id: ctx.p_id, p_itens: [] });
+       return;
+     }
+@@ -57,13 +66,33 @@ export function iniciarCardapio() {
+       throw new Error("Loja fechada para novos pedidos.");
+     }
+     if (!menu.produtos.length) throw new Error("Nenhum produto disponível.");
++    async function confirmarPedido() {
++      history.replaceState(null, "", "?" + ctx.parametros);
++      el("pedido").hidden = true;
++      el("carrinho-cardapio").close();
++      el("vitrine").hidden = true;
++      el("barra-cardapio").hidden = true;
++      el("acompanhar").hidden = false;
++      await ctx.acompanhar();
++      mostrarDestinoPedido();
++    }
+     ctx.carrinho = montarVitrine(menu.produtos);
+-    if (!ctx.p_mesa && (menu.oferece_entrega === true || (ctx.entregaTeste && ctx.opcoesMP?.credito))) {
++    const recebimento = opcoesRecebimento(menu.ed_checkout, ctx.p_mesa);
++    if (!ctx.p_mesa && (recebimento || menu.oferece_entrega === true || (ctx.entregaTeste && ctx.opcoesMP?.credito))) {
+       el("carrinho-cardapio").classList.add("checkout-entrega");
+-      el("contexto-cardapio").textContent = "Entrega";
++      el("contexto-cardapio").textContent = recebimento?.retirada ? "Entrega e retirada" : "Entrega";
++      if (recebimento?.retirada && !recebimento.entrega) el("contexto-cardapio").textContent = "Retirada";
+       el("contexto-cardapio").hidden = false;
+       await iniciarCheckoutEntrega({
+-        slug: ctx.p_slug, menu, carrinho: ctx.carrinho,
++        slug: ctx.p_slug, menu, carrinho: ctx.carrinho, recebimento,
++        async aoRetirar(id, endereco) {
++          ctx.p_id = id;
++          ctx.parametros.set("pedido", id);
++          ctx.parametros.set("retirada", "sim");
++          for (const chave of ["pix", "cartao", "entrega"]) ctx.parametros.delete(chave);
++          if (endereco) mostrarEnderecoConfirmado(endereco);
++          await confirmarPedido();
++        },
+         aoPix(dados) {
+           if (ctx.pixTeste) ctx.pixMercadoPagoTeste = true;
+           else ctx.pixMercadoPagoQuiosque = true;
+@@ -82,14 +111,7 @@ export function iniciarCardapio() {
+             ctx.parametros.set("pix", "mercado-pago");
+             ctx.parametros.delete("cartao");
+           }
+-          history.replaceState(null, "", "?" + ctx.parametros);
+-          el("pedido").hidden = true;
+-          el("carrinho-cardapio").close();
+-          el("vitrine").hidden = true;
+-          el("barra-cardapio").hidden = true;
+-          el("acompanhar").hidden = false;
+-          await ctx.acompanhar();
+-          mostrarDestinoPedido();
++          await confirmarPedido();
+         }
+       });
+       return;
+diff --git a/central/api/central/estacao-delivery.mjs b/central/api/central/estacao-delivery.mjs
+index 423d3d4..193fb01 100644
+--- a/central/api/central/estacao-delivery.mjs
++++ b/central/api/central/estacao-delivery.mjs
+@@ -1,6 +1,8 @@
+ import { erroApi, iniciar, supabase, tokenDe, uuid } from "../../lib/supabase.mjs";
+ import { municipioIbge } from "../../lib/estacao-delivery-ibge.mjs";
+ 
++import { carregarImagemPrevia } from "../../lib/estacao-delivery-midia.mjs";
++
+ const operacoes = {
+   contexto: ["ed_ca_contexto"],
+   cidades: ["ed_ca_cidades"],
+@@ -12,6 +14,7 @@ const operacoes = {
+   envios: ["ed_ca_envios", "cidade", "pagina"],
+   emitirPrevia: ["ed_ca_emitir_preview", "empresa", "ficha"],
+   previa: ["ed_ca_ler_preview", "token"],
++  midiaPrevia: ["ed_ca_ler_preview", "token"],
+   aprovar: ["ed_ca_aprovar_ficha", "empresa", "ficha", "publicacao", "requisicao"],
+   reprovar: ["ed_ca_reprovar", "empresa", "ficha", "publicacao", "motivo", "requisicao"],
+   publicar: ["ed_ca_publicar", "empresa", "revisao", "estado", "motivo", "requisicao"],
+@@ -65,11 +68,14 @@ export default async function estacaoDelivery(req, res) {
+     if (acao === "ibge" || acao === "criarCidade") return await cidade(res, token, acao, dados);
+     if (!Object.hasOwn(operacoes, acao)) return erroApi(res, 400);
+     const [nome, ...campos] = operacoes[acao];
+-    if (acao === "previa" && (typeof dados.token !== "string" || !/^[a-f0-9]{64}$/.test(dados.token)))
++    const previa = acao === "previa" || acao === "midiaPrevia";
++    if (previa && (typeof dados.token !== "string" || !/^[a-f0-9]{64}$/.test(dados.token)))
+       return res.status(404).json({ erro: "Prévia indisponível." });
+     const parametros = Object.fromEntries(campos.map(campo => ["p_" + campo, dados[campo] ?? null]));
+     if (acao === "agenda") parametros.p_central = true;
+-    return await retornar(res, await rpc(nome, token, parametros), acao === "previa");
++    const resposta = await rpc(nome, token, parametros);
++    if (acao === "midiaPrevia" && resposta.ok) return await carregarImagemPrevia(res, await resposta.json(), dados.tipo);
++    return await retornar(res, resposta, previa);
+   } catch {
+     return erroApi(res, 503);
+   }
+diff --git a/central/public/estacao-delivery/interface/moderacao.mjs b/central/public/estacao-delivery/interface/moderacao.mjs
+index 3bbbad6..e6c4a53 100644
+--- a/central/public/estacao-delivery/interface/moderacao.mjs
++++ b/central/public/estacao-delivery/interface/moderacao.mjs
+@@ -23,8 +23,23 @@ export async function fichas(ctx, filtro = { cidade: null, pagina: 1 }) {
+     pagina => ctx.voltar(c => fichas(c, { ...filtro, pagina }))));
+ }
+ 
++async function imagens(dados, token) {
++  const elementos = [];
++  for (const [tipo, nome] of [["logo", "Logotipo"], ["foto", "Foto da loja"]]) {
++    if (!dados[tipo]) continue;
++    const { imagem } = await operar("midiaPrevia", { token, tipo });
++    elementos.push(node("img", null, { src: "data:image/webp;base64," + imagem,
++      alt: nome + " da ficha", style: "max-width:100%;max-height:180px;object-fit:contain" }));
++  }
++  return elementos;
++}
++
+ export async function previa(ctx, token) {
+   const dados = await operar("previa", { token });
++  const midias = await imagens(dados, token);
++  const ficha = [dados.bairro, dados.descricao, dados.telefone && "Telefone público · " + dados.telefone,
++    dados.whatsapp_pos_pedido && "WhatsApp solicitado para pós-pedido · " + dados.whatsapp_pos_pedido]
++    .filter(Boolean).map(texto => node("p", texto));
+   const alvo = { empresa: dados.empresa, ficha: dados.ficha, publicacao: dados.publicacao };
+   const aprovar = formulario([], "Aprovar e publicar", async (_, requisicao) => {
+     await operar("aprovar", { ...alvo, requisicao });
+@@ -38,6 +53,6 @@ export async function previa(ctx, token) {
+   });
+   const recibo = node("p", "Revisão " + dados.ficha + " · expira às " +
+     new Date(dados.expira_em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }), { class: "suave" });
+-  return bloco("Prévia da ficha", node("h3", dados.nome), node("p", dados.segmento), recibo,
++  return bloco("Prévia da ficha", node("h3", dados.nome), node("p", dados.segmento), ...ficha, ...midias, recibo,
+     botao("Voltar às fichas", () => ctx.sairPrevia()), aprovar.form, reprovar.form);
+ }
+diff --git a/checkout-entrega/interface/apresentacao.mjs b/checkout-entrega/interface/apresentacao.mjs
+index b954b85..618084d 100644
+--- a/checkout-entrega/interface/apresentacao.mjs
++++ b/checkout-entrega/interface/apresentacao.mjs
+@@ -39,6 +39,7 @@ export function configurarApresentacao(ctx) {
+     return `<p>${item.quantidade}× ${escapar(produto?.nome)} <b>${moeda((produto?.preco_centavos || 0) * item.quantidade)}</b></p>`;
+   }).join("")}</div>`;
+   function render() {
++    if (ctx.recebimento && ctx.form.hidden) return;
+     ctx.progresso.innerHTML = etapas.map((nome, indice) => `<span class="${indice === ctx.estado.etapa ? "atual" : indice < ctx.estado.etapa ? "concluida" : ""}">${indice + 1} · ${nome}</span>`).join("");
+     ctx.itens.hidden = ctx.estado.etapa !== 0;
+     ctx.totalAntigo.hidden = true;
+@@ -56,7 +57,7 @@ export function configurarApresentacao(ctx) {
+       const destino = [ctx.estado.endereco.logradouro, ctx.estado.endereco.numero, ctx.estado.endereco.bairro,
+       ctx.estado.endereco.cidade, ctx.estado.endereco.complemento].filter(Boolean).join(", ") ||
+         `Pino: ${ctx.estado.pino.latitude.toFixed(6)}, ${ctx.estado.pino.longitude.toFixed(6)}`;
+-      ctx.conteudo.innerHTML = `<small class="checkout-etiqueta">Pagamento e confirmação · 02</small><h2>Como deseja pagar?</h2><p>Confira seus itens e o valor total. Ao confirmar, você verá o QR Code do Pix ou os campos do cartão, conforme sua escolha.</p><div class="checkout-grupo-pagamento"><h3>Pagar online</h3>${opcao("pix", "Pix", "Pague pelo QR Code", ctx.metodosOnline.pix)}${opcao("credit", "Cartão de crédito", "Pague com seu cartão", ctx.metodosOnline.credito, bandeiras)}</div><div class="checkout-grupo-pagamento"><h3>Pagar na entrega</h3>${opcao("cash", "Dinheiro", "Pague ao receber o pedido", ctx.pagamentoNaEntrega)}${opcao("terminal", "Cartão na maquininha", "Crédito ou débito na entrega", ctx.pagamentoNaEntrega)}</div>${ctx.estado.metodo === "cash" ? ctx.campo("troco", "Troco para quanto? (opcional)", ctx.estado.troco, 'inputmode="decimal"') : ""}<p>Retirada no estabelecimento não está disponível neste fluxo de entrega.</p><div class="checkout-destino-resumo"><strong>Entrega para ${escapar(ctx.estado.nome)}</strong><span>${escapar(destino)} · ${escapar(ctx.estado.telefone)}</span><button type="button" data-etapa="0">Alterar entrega ou contato</button></div>${ctx.resumoItens()}${ctx.resumo()}`;
++      ctx.conteudo.innerHTML = `<small class="checkout-etiqueta">Pagamento e confirmação · 02</small><h2>Como deseja pagar?</h2><p>Confira seus itens e o valor total. Ao confirmar, você verá o QR Code do Pix ou os campos do cartão, conforme sua escolha.</p><div class="checkout-grupo-pagamento"><h3>Pagar online</h3>${opcao("pix", "Pix", "Pague pelo QR Code", ctx.metodosOnline.pix)}${opcao("credit", "Cartão de crédito", "Pague com seu cartão", ctx.metodosOnline.credito, bandeiras)}</div><div class="checkout-grupo-pagamento"><h3>Pagar na entrega</h3>${opcao("cash", "Dinheiro", "Pague ao receber o pedido", ctx.pagamentoNaEntrega)}${opcao("terminal", "Cartão na maquininha", "Crédito ou débito na entrega", ctx.pagamentoNaEntrega)}</div>${ctx.estado.metodo === "cash" ? ctx.campo("troco", "Troco para quanto? (opcional)", ctx.estado.troco, 'inputmode="decimal"') : ""}${ctx.recebimento?.retirada ? "" : "<p>Retirada no estabelecimento não está disponível neste fluxo de entrega.</p>"}<div class="checkout-destino-resumo"><strong>Entrega para ${escapar(ctx.estado.nome)}</strong><span>${escapar(destino)} · ${escapar(ctx.estado.telefone)}</span><button type="button" data-etapa="0">Alterar entrega ou contato</button></div>${ctx.resumoItens()}${ctx.resumo()}`;
+     }
+   }
+   Object.assign(ctx, { aviso, resumo, atualizarResumo, campo, marcarCampo, marcarLocalizacao, resumoItens, render });
+diff --git a/checkout-entrega/interface/eventos.mjs b/checkout-entrega/interface/eventos.mjs
+index dc2a6d2..b338b67 100644
+--- a/checkout-entrega/interface/eventos.mjs
++++ b/checkout-entrega/interface/eventos.mjs
+@@ -42,7 +42,7 @@ export function configurarEventos(ctx) {
+   el("barra-cardapio").hidden = false;
+   document.addEventListener("cardapio:carrinho-aberto", () => {
+     ctx.render();
+-    if (ctx.estado.pino && ctx.estado.frete === null) ctx.agendarCotacao();
++    if (!ctx.form.hidden && ctx.estado.pino && ctx.estado.frete === null) ctx.agendarCotacao();
+   });
+   document.addEventListener("cardapio:carrinho-limpo", () => {
+     ctx.invalidarCotacao();
+diff --git a/checkout-entrega/interface/iniciar.mjs b/checkout-entrega/interface/iniciar.mjs
+index fcf6c75..63edd0e 100644
+--- a/checkout-entrega/interface/iniciar.mjs
++++ b/checkout-entrega/interface/iniciar.mjs
+@@ -10,7 +10,10 @@ import { configurarFreteAlterado } from "./frete-alterado.mjs";
+ import { configurarEventos } from "./eventos.mjs";
+ import { configurarConfirmacao } from "./confirmacao.mjs";
+ 
++import { prepararRecebimento } from "../../estacao-delivery/interface/checkout-retirada.mjs";
++
+ export async function iniciarCheckoutEntrega(opcoes) {
++  const seletor = opcoes.recebimento && document.getElementById("tipo-entrega");
+   const dadosSalvos = carregarDados(opcoes.slug);
+   const ctx = { ...opcoes, dadosSalvos, ...montarEstrutura(), estado: criarEstadoCheckout(dadosSalvos) };
+   Object.assign(ctx, await consultarMetodos(ctx.slug));
+@@ -37,4 +40,8 @@ export async function iniciarCheckoutEntrega(opcoes) {
+   configurarFreteAlterado(ctx);
+   configurarEventos(ctx);
+   configurarConfirmacao(ctx);
++  if (seletor) prepararRecebimento({
++    estrutura: ctx, opcoes: opcoes.recebimento, seletor, slug: ctx.slug,
++    carrinho: ctx.carrinho, aoRetirar: opcoes.aoRetirar
++  });
+ }
+diff --git a/tests/estacao-delivery-ca-ambiente.mjs b/tests/estacao-delivery-ca-ambiente.mjs
+index 329ba2a..63c64fd 100644
+--- a/tests/estacao-delivery-ca-ambiente.mjs
++++ b/tests/estacao-delivery-ca-ambiente.mjs
+@@ -19,12 +19,13 @@ const pgLista = new Set(["ed_ca_cidades", "ed_ca_lojas", "ed_ca_envios", "ed_ca_
+ 
+ function resposta(dados, status = 200) { return Response.json(dados, { status }); }
+ 
+-async function iniciarBanco() {
++export async function iniciarBanco() {
+   const { PGlite } = require(process.env.PAINEL_PGLITE_MODULE ??
+     join(ferramentas, "firebase-remo/node_modules/@electric-sql/pglite"));
+   const db = new PGlite();
+   await db.exec(await readFile(join(projeto,
+     "_arquivo_morto/painel-evidencia-historico/homologacao-local-stack/auth-fixture.sql"), "utf8"));
++  await db.exec("create schema storage; create table storage.buckets(id text primary key,name text,public bool,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(bucket_id text,name text,primary key(bucket_id,name)); alter table storage.objects enable row level security");
+   const pasta = join(raiz, "supabase", "migrations");
+   for (const nome of (await readdir(pasta)).filter(n => n.endsWith(".sql")).sort()) {
+     try { await db.exec(await readFile(join(pasta, nome), "utf8")); }
+diff --git a/central/lib/estacao-delivery-midia.mjs b/central/lib/estacao-delivery-midia.mjs
+new file mode 100644
+index 0000000..a7fc506
+--- /dev/null
++++ b/central/lib/estacao-delivery-midia.mjs
+@@ -0,0 +1,16 @@
++import { erroApi, supabase, uuid } from "./supabase.mjs";
++
++export async function carregarImagemPrevia(res, dados, tipo) {
++  if (!["logo", "foto"].includes(tipo) || !uuid.test(dados.empresa ?? "") || !/^[a-f0-9]{32}$/.test(dados[tipo] ?? ""))
++    return erroApi(res, 404);
++  const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;
++  if (!chave) return erroApi(res, 503);
++  const objeto = dados.empresa + "/" + dados[tipo] + ".webp";
++  const r = await supabase("/storage/v1/object/authenticated/ed-rascunhos/" + objeto, {
++    token: "Bearer " + chave, apikey: chave
++  });
++  if (!r.ok) return erroApi(res, r.status === 404 ? 404 : 502);
++  const bytes = Buffer.from(await r.arrayBuffer());
++  if (bytes.length > 400 * 1024 || bytes.toString("ascii", 8, 12) !== "WEBP") return erroApi(res, 502);
++  return res.status(200).json({ imagem: bytes.toString("base64") });
++}
+diff --git a/estacao-delivery/cg.css b/estacao-delivery/cg.css
+new file mode 100644
+index 0000000..e1ae1e9
+--- /dev/null
++++ b/estacao-delivery/cg.css
+@@ -0,0 +1,15 @@
++#ed-cg { margin-block: 1rem 1.5rem; padding: clamp(.8rem, 3vw, 1.5rem); background: white; border: 1px solid #d8e2d9; border-radius: .8rem; }
++#ed-cg > * + * { margin-top: .75rem; }
++#ed-cg .ed-cg-secao { border: 1px solid #d8e2d9; border-radius: .6rem; padding: .75rem; }
++#ed-cg .ed-cg-secao[open] > * + * { margin-top: .65rem; }
++#ed-cg summary { cursor: pointer; font-weight: 650; }
++#ed-cg .ed-cg-form { display: grid; gap: .65rem; }
++#ed-cg label { display: block; }
++#ed-cg input:not([type="checkbox"]), #ed-cg select, #ed-cg textarea { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
++#ed-cg input[type="checkbox"] { margin: 0 .5rem; }
++#ed-cg .ed-cg-midias img { max-width: min(220px, 100%); max-height: 160px; object-fit: contain; vertical-align: middle; }
++#ed-cg .ed-cg-midias button { margin: .35rem; }
++#ed-cg .ed-cg-semana { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit,minmax(min(15rem,100%),1fr)); }
++#ed-cg fieldset { min-width: 0; border: 1px solid #d8e2d9; padding: .5rem; }
++#ed-cg [role="status"]:empty { display: none; }
++@media (min-width: 700px) { #ed-cg .ed-cg-form > button { justify-self: start; } }
+diff --git a/estacao-delivery/dados/cg.mjs b/estacao-delivery/dados/cg.mjs
+new file mode 100644
+index 0000000..f611baa
+--- /dev/null
++++ b/estacao-delivery/dados/cg.mjs
+@@ -0,0 +1,29 @@
++import { executar, executarApi } from "../../supabase-pdv.mjs";
++
++export const contextoCg = (empresa, signal) => executar("ed_cg_contexto", { p_empresa: empresa }, signal);
++export const lerFicha = empresa => executar("ed_cg_ficha", { p_empresa: empresa });
++export const salvarFicha = (empresa, base, dados, enviar, requisicao) => executar("ed_cg_salvar_ficha", {
++  p_empresa: empresa, p_base: base, p_dados: dados, p_enviar: enviar, p_requisicao: requisicao
++});
++export const lerAgenda = empresa => executar("ed_cg_agenda", { p_empresa: empresa });
++export const salvarAgenda = (empresa, revisao, fuso, mensagem, turnos, requisicao) => executar("ed_salvar_agenda", {
++  p_empresa: empresa, p_revisao: revisao, p_fuso: fuso, p_mensagem: mensagem, p_turnos: turnos,
++  p_central: false, p_requisicao: requisicao
++});
++export const comandoAgenda = (empresa, revisao, dados, requisicao) => executar("ed_cg_comando", {
++  p_empresa: empresa, p_revisao: revisao, p_modo: dados.modo, p_inicio: dados.inicio,
++  p_fim: dados.fim, p_motivo: dados.motivo, p_requisicao: requisicao
++});
++export const excecaoAgenda = (empresa, revisao, dados, requisicao) => executar("ed_cg_excecao", {
++  p_empresa: empresa, p_revisao: revisao, p_dia: dados.dia, p_tipo: dados.tipo,
++  p_turnos: dados.turnos, p_motivo: dados.motivo, p_requisicao: requisicao
++});
++
++export const lerMidia = (empresa, chave) => executarApi("foto-cardapio?ed_midia=1", { empresa, chave });
++export async function enviarMidia(empresa, arquivo) {
++  if (arquivo.size > 2 * 1024 * 1024) throw new Error("Escolha uma imagem de até 2 MB.");
++  const bytes = new Uint8Array(await arquivo.arrayBuffer());
++  let binario = "";
++  for (let i = 0; i < bytes.length; i += 16384) binario += String.fromCharCode(...bytes.subarray(i, i + 16384));
++  return executarApi("foto-cardapio?ed_midia=1", { empresa, imagem: btoa(binario) });
++}
+diff --git a/estacao-delivery/dados/checkout.mjs b/estacao-delivery/dados/checkout.mjs
+new file mode 100644
+index 0000000..a0c39b9
+--- /dev/null
++++ b/estacao-delivery/dados/checkout.mjs
+@@ -0,0 +1,6 @@
++import { executar } from "../../supabase-pdv.mjs";
++
++export const enderecoRetirada = (slug, pedido = null) => executar("ed_checkout_retirada", { p_slug: slug, p_pedido: pedido });
++export const enviarRetirada = (slug, id, cliente, itens) => executar("ed_enviar_retirada", {
++  p_slug: slug, p_id: id, p_cliente: cliente, p_itens: itens
++});
+diff --git a/estacao-delivery/interface/agenda-cg.mjs b/estacao-delivery/interface/agenda-cg.mjs
+new file mode 100644
+index 0000000..78d0121
+--- /dev/null
++++ b/estacao-delivery/interface/agenda-cg.mjs
+@@ -0,0 +1,105 @@
++import { lerAgenda, salvarAgenda, comandoAgenda, excecaoAgenda } from "../dados/cg.mjs";
++import { dias, formatarHora, turnosDosCampos, dataUtc } from "../regras/agenda-cg.mjs";
++import { criar, campo, botao, secao, acaoForm } from "./componentes-cg.mjs";
++
++const modos = [["AUTO","Automático"],["ABERTO","Aberto"],["FECHADO","Fechado"]];
++const disponibilidade = { aberta: "Aberta", pausa: "Fechada por comando", fora_do_horario: "Fechada por horário", indisponivel: "Agenda pendente" };
++
++function faixa(prefixo, valores) {
++  return [1, 2].flatMap(i => [
++    campo("Início " + i, prefixo + "inicio" + i, { tipo: "time", valor: formatarHora(valores[i - 1]?.inicio) }),
++    campo("Fim " + i, prefixo + "fim" + i, { tipo: "time", valor: formatarHora(valores[i - 1]?.fim) })
++  ]);
++}
++
++function formulario(campos, titulo, salvar) {
++  const form = criar("form", null, { class: "ed-cg-form" });
++  const estado = criar("p", null, { role: "status" });
++  form.append(...campos, estado, botao(titulo));
++  acaoForm(form, estado, salvar);
++  return form;
++}
++
++function semanal(empresa, a, recarregar) {
++  const grade = criar("div", null, { class: "ed-cg-semana" });
++  dias.forEach((dia, i) => {
++    const grupo = criar("fieldset");
++    grupo.append(criar("legend", dia),
++      ...faixa(i + "-", [1, 2].map(ordem => a.turnos.find(t => t.dia_iso === i + 1 && t.ordem === ordem))));
++    grade.append(grupo);
++  });
++  return formulario([
++    campo("Fuso horário IANA", "fuso", { valor: a.fuso ?? "America/Sao_Paulo", required: "", maxlength: 80 }),
++    campo("Mensagem de fechamento", "mensagem", { valor: a.mensagem, maxlength: 240 }),
++    criar("p", "Dia sem turnos fica fechado. Se o fim for igual ou anterior ao início, o turno termina no dia seguinte."),
++    grade
++  ], "Salvar agenda", async (d, _, req) => {
++    const turnos = dias.flatMap((_, i) => turnosDosCampos(d, i + "-").map(t => ({ dia_iso: i + 1, ...t })));
++    await salvarAgenda(empresa, a.revisao, d.fuso, d.mensagem.trim() || null, turnos, req);
++    recarregar("Agenda atualizada.");
++  });
++}
++
++function intervencao(empresa, a, recarregar) {
++  const cg = a.comandos.CG;
++  const detalhes = secao("Abertura e fechamento manual");
++  detalhes.append(criar("p", "Modo atual do lojista · " + (cg?.vigente ? cg.modo : "AUTO")));
++  if (a.comandos.CA?.vigente && a.comandos.CA.modo !== "AUTO") {
++    detalhes.append(criar("p", "Intervenção da Central vigente até " + new Date(a.comandos.CA.fim).toLocaleString("pt-BR") + "."));
++  }
++  detalhes.append(formulario([
++    campo("Modo", "modo", { opcoes: modos, valor: cg?.vigente ? cg.modo : "AUTO" }),
++    campo("Início UTC (vazio para aplicar agora)", "inicio", { tipo: "datetime-local" }),
++    campo("Fim UTC", "fim", { tipo: "datetime-local", valor: dataUtc(cg?.vigente ? cg.fim : null) }),
++    campo("Motivo da alteração", "motivo", { required: "", maxlength: 240 })
++  ], "Aplicar modo", async (d, _, req) => {
++    const manual = d.modo !== "AUTO";
++    if (manual && !d.fim) throw new Error("Informe o fim da vigência.");
++    await comandoAgenda(empresa, a.revisao, { modo: d.modo,
++      inicio: manual && d.inicio ? d.inicio + ":00Z" : null, fim: manual ? d.fim + ":00Z" : null,
++      motivo: d.motivo }, req);
++    recarregar("Modo da loja atualizado.");
++  }));
++  return detalhes;
++}
++
++function excecoes(empresa, a, recarregar) {
++  const detalhes = secao("Feriados e exceções");
++  const form = formulario([
++    campo("Data local da loja", "dia", { tipo: "date", required: "" }),
++    campo("Regra para a data", "tipo", { opcoes: [["fechada","Dia fechado"],["turnos_especiais","Turnos especiais"],["remover","Remover exceção"]] }),
++    ...faixa("esp-", []), campo("Motivo da exceção", "motivo", { required: "", maxlength: 240 })
++  ], "Salvar exceção", async (d, _, req) => {
++    const turnos = d.tipo === "turnos_especiais" ? turnosDosCampos(d, "esp-") : [];
++    await excecaoAgenda(empresa, a.revisao, { ...d, turnos }, req);
++    recarregar("Exceção atualizada.");
++  });
++  const lista = criar("ul");
++  for (const data of a.excecoes) {
++    const linha = criar("li", data.dia + " · " + data.motivo + " ");
++    const editar = botao("Editar " + data.dia, "button");
++    editar.onclick = () => {
++      form.elements.dia.value = data.dia;
++      form.elements.tipo.value = data.tipo;
++      form.elements.motivo.value = data.motivo;
++      for (const i of [1, 2]) {
++        form.elements["esp-inicio" + i].value = formatarHora(data.turnos[i - 1]?.inicio);
++        form.elements["esp-fim" + i].value = formatarHora(data.turnos[i - 1]?.fim);
++      }
++      form.elements.dia.focus();
++    };
++    linha.append(editar);
++    lista.append(linha);
++  }
++  detalhes.append(lista, form);
++  return detalhes;
++}
++
++export async function montarAgendaCg(empresa, recarregar) {
++  const agenda = await lerAgenda(empresa);
++  const painel = secao("Agenda de funcionamento", true);
++  painel.append(criar("p", disponibilidade[agenda.efetivo]), semanal(empresa, agenda, recarregar));
++  if (agenda.revisao) painel.append(intervencao(empresa, agenda, recarregar), excecoes(empresa, agenda, recarregar));
++  else painel.append(criar("p", "Salve a agenda-base para aplicar comandos manuais ou exceções."));
++  return painel;
++}
+diff --git a/estacao-delivery/interface/checkout-retirada.mjs b/estacao-delivery/interface/checkout-retirada.mjs
+new file mode 100644
+index 0000000..0272d90
+--- /dev/null
++++ b/estacao-delivery/interface/checkout-retirada.mjs
+@@ -0,0 +1,103 @@
++import { enderecoRetirada, enviarRetirada } from "../dados/checkout.mjs";
++import { criar, campo, botao } from "./componentes-cg.mjs";
++
++export function mostrarEnderecoConfirmado(endereco) {
++  const andamento = document.getElementById("andamento-pedido");
++  let aviso = document.getElementById("endereco-retirada-confirmado");
++  if (!aviso) {
++    aviso = criar("p", null, { id: "endereco-retirada-confirmado", class: "painel-status" });
++    andamento.append(aviso);
++  }
++  aviso.textContent = "Endereço de retirada · " + endereco;
++}
++
++export function prepararRecebimento({ estrutura, opcoes, seletor, slug, carrinho, aoRetirar }) {
++  const botoes = [...seletor.querySelectorAll("[data-recebimento]")];
++  const retirada = criar("form", null, { class: "panel ed-checkout-retirada" });
++  const nome = campo("Seu nome", "cliente", { required: "", maxlength: 100 });
++  const indicacao = criar("p", "", { role: "status" });
++  const pagamento = criar("p", "Pagamento no estabelecimento.");
++  const confirmar = botao("Confirmar retirada");
++  const erro = criar("p", "", { role: "status" });
++  retirada.append(nome, indicacao, pagamento, confirmar, erro);
++  seletor.hidden = !opcoes.retirada;
++  seletor.disabled = false;
++  estrutura.form.before(seletor, retirada);
++  const destino = criar("div", null, { hidden: "" });
++  if (!opcoes.entrega && !opcoes.retirada) {
++    destino.append(criar("p", "A loja está sem modalidade de recebimento disponível."));
++    destino.hidden = false;
++    estrutura.form.before(destino);
++  }
++  const lugarTotal = document.createComment("total do checkout");
++  estrutura.totalAntigo.after(lugarTotal);
++  const lugarItens = document.createComment("lista de itens do checkout");
++  estrutura.itens.after(lugarItens);
++  let versao = 0;
++  let tentativa;
++
++  async function escolher(modo) {
++    const v = ++versao;
++    const buscando = modo === "retirada";
++    retirada.hidden = !buscando;
++    estrutura.form.hidden = buscando || !opcoes.entrega;
++    for (const b of botoes) {
++      const ativo = b.dataset.recebimento === modo;
++      b.hidden = !opcoes[b.dataset.recebimento];
++      b.classList.toggle("selecionada", ativo);
++      b.setAttribute("aria-pressed", String(ativo));
++    }
++    if (!buscando) {
++      lugarItens.before(estrutura.itens);
++      lugarTotal.before(estrutura.totalAntigo);
++      if (opcoes.entrega && estrutura.form.closest("dialog").open) estrutura.render();
++      return;
++    }
++    retirada.prepend(estrutura.itens, estrutura.totalAntigo);
++    estrutura.itens.hidden = estrutura.totalAntigo.hidden = false;
++    confirmar.disabled = true;
++    erro.textContent = "";
++    indicacao.textContent = "Consultando endereço de retirada…";
++    try {
++      const endereco = await enderecoRetirada(slug);
++      if (v !== versao) return;
++      if (!endereco) {
++        indicacao.textContent = "Retirada indisponível. Confira as opções de recebimento.";
++        return;
++      }
++      indicacao.textContent = "Endereço de retirada · " + endereco;
++      confirmar.disabled = false;
++    } catch {
++      if (v === versao) indicacao.textContent = "Não foi possível consultar o endereço de retirada.";
++    }
++  }
++
++  retirada.onsubmit = async evento => {
++    evento.preventDefault();
++    if (confirmar.disabled) return;
++    const cliente = retirada.elements.cliente.value.trim();
++    const itens = carrinho.itens();
++    if (!cliente || !itens.length) { erro.textContent = "Informe seu nome e adicione itens ao pedido."; return; }
++    const chave = JSON.stringify([cliente, itens]);
++    if (!tentativa || tentativa.chave !== chave) tentativa = { chave, id: crypto.randomUUID() };
++    confirmar.disabled = true;
++    botoes.forEach(b => { b.disabled = true; });
++    erro.textContent = "";
++    try {
++      const id = await enviarRetirada(slug, tentativa.id, cliente, itens);
++      const endereco = await enderecoRetirada(slug, id).catch(() => null);
++      await aoRetirar(id, endereco);
++      retirada.reset();
++      retirada.hidden = true;
++      tentativa = undefined;
++    } catch (falha) {
++      erro.textContent = falha.status === 403 ? "A retirada deixou de estar disponível." : "Não foi possível confirmar a retirada. Tente novamente.";
++    } finally {
++      confirmar.disabled = false;
++      botoes.forEach(b => { b.disabled = false; });
++    }
++  };
++
++  for (const b of botoes) b.onclick = () => escolher(b.dataset.recebimento);
++  void escolher(opcoes.entrega ? "entrega" : "");
++}
+diff --git a/estacao-delivery/interface/componentes-cg.mjs b/estacao-delivery/interface/componentes-cg.mjs
+new file mode 100644
+index 0000000..ac6fb13
+--- /dev/null
++++ b/estacao-delivery/interface/componentes-cg.mjs
+@@ -0,0 +1,53 @@
++export function criar(tag, texto, atributos = {}) {
++  const no = document.createElement(tag);
++  if (texto != null) no.textContent = texto;
++  for (const [nome, valor] of Object.entries(atributos)) if (valor != null) no.setAttribute(nome, valor);
++  return no;
++}
++
++export function campo(rotulo, nome, config = {}) {
++  const { tipo = "text", valor, opcoes, ...atributos } = config;
++  const label = criar("label", rotulo);
++  const input = criar(opcoes ? "select" : tipo === "textarea" ? "textarea" : "input", null, {
++    name: nome, ...(!opcoes && tipo !== "textarea" && { type: tipo }), ...atributos
++  });
++  if (opcoes) input.append(...opcoes.map(([v, t]) => new Option(t, v)));
++  if (tipo === "checkbox") input.checked = Boolean(valor);
++  else if (valor != null) input.value = valor;
++  label.append(input);
++  return label;
++}
++
++export function botao(rotulo, tipo = "submit") { return criar("button", rotulo, { type: tipo }); }
++
++export function acaoForm(form, status, salvar) {
++  let pedido;
++  form.onsubmit = async evento => {
++    evento.preventDefault();
++    const botoes = [...form.querySelectorAll('button[type="submit"]')];
++    if (botoes.some(b => b.disabled)) return;
++    const campos = new FormData(form);
++    const acao = evento.submitter?.value || "";
++    const valores = Object.fromEntries(campos);
++    const identidade = JSON.stringify([acao, valores, form.dataset.midias]);
++    if (!pedido || pedido.identidade !== identidade) pedido = { identidade, id: crypto.randomUUID() };
++    botoes.forEach(b => { b.disabled = true; });
++    status.textContent = "Salvando…";
++    try {
++      await salvar(valores, acao, pedido.id);
++      pedido = undefined;
++      if (form.isConnected) status.textContent = "Salvo.";
++    } catch (erro) {
++      status.textContent = erro.status === 409 ? "Os dados mudaram em outra sessão. Recarregue esta seção." : erro.message;
++    } finally {
++      botoes.forEach(b => { b.disabled = false; });
++    }
++  };
++}
++
++export function secao(titulo, aberta = false) {
++  const d = criar("details", null, { class: "ed-cg-secao" });
++  d.open = aberta;
++  d.append(criar("summary", titulo));
++  return d;
++}
+diff --git a/estacao-delivery/interface/ficha-cg.mjs b/estacao-delivery/interface/ficha-cg.mjs
+new file mode 100644
+index 0000000..0e7ec9d
+--- /dev/null
++++ b/estacao-delivery/interface/ficha-cg.mjs
+@@ -0,0 +1,96 @@
++import { lerFicha, lerMidia, enviarMidia, salvarFicha } from "../dados/cg.mjs";
++import { enderecoCampos, statusFicha, dadosFicha } from "../regras/ficha-cg.mjs";
++import { criar, campo, botao, secao, acaoForm } from "./componentes-cg.mjs";
++
++function midia(empresa, tipo, rotulo, chave, mudou) {
++  const bloco = criar("div", null, { class: "ed-cg-midias" });
++  const label = campo(rotulo, tipo, { tipo: "file", accept: "image/jpeg,image/png,image/webp" });
++  const img = criar("img", null, { alt: rotulo + " da revisão" });
++  const status = criar("p", "", { role: "status" });
++  const limpar = botao("Remover " + rotulo.toLowerCase(), "button");
++  const input = label.querySelector("input");
++  img.hidden = limpar.hidden = true;
++  function exibir(dados) {
++    img.hidden = false;
++    img.src = "data:image/webp;base64," + dados.imagem;
++    limpar.hidden = false;
++  }
++  if (chave) void lerMidia(empresa, chave).then(exibir).catch(() => {
++    status.textContent = "A imagem guardada não pôde ser aberta.";
++    limpar.hidden = false;
++  });
++  limpar.onclick = () => { img.removeAttribute("src"); img.hidden = limpar.hidden = true; mudou(null); };
++  input.onchange = async () => {
++    const arquivo = input.files[0];
++    if (!arquivo) return;
++    input.disabled = limpar.disabled = true;
++    const envios = [...bloco.closest("form").querySelectorAll('button[type="submit"]')];
++    envios.forEach(b => { b.disabled = true; });
++    status.textContent = "Validando imagem…";
++    try {
++      const dados = await enviarMidia(empresa, arquivo);
++      exibir(dados);
++      mudou(dados.chave);
++      status.textContent = "Imagem validada. Salve a ficha para vinculá-la à revisão.";
++    } catch (erro) {
++      status.textContent = erro.message;
++    } finally {
++      input.value = "";
++      input.disabled = limpar.disabled = false;
++      if (![...bloco.closest("form").querySelectorAll('input[type="file"]')].some(i => i.disabled))
++        envios.forEach(b => { b.disabled = false; });
++    }
++  };
++  bloco.append(label, img, limpar, status);
++  return bloco;
++}
++
++export async function montarFichaCg(empresa, contexto, recarregar) {
++  const ficha = await lerFicha(empresa);
++  const d = ficha.dados;
++  const status = statusFicha(ficha, contexto.suspensa);
++  const painel = secao("Ficha da loja", true);
++  painel.append(criar("p", "Revisão de trabalho · " + status.pendente), criar("p", status.publicado));
++  if (status.suspensa) painel.append(criar("p", "Suspensa no licenciamento."));
++  if (ficha.motivo) painel.append(criar("p", "Motivo da reprovação · " + ficha.motivo));
++  if (!contexto.vinculada) {
++    painel.append(criar("p", "A Central precisa vincular a loja a uma cidade para receber a ficha."));
++    return painel;
++  }
++  const form = criar("form", null, { class: "ed-cg-form" });
++  const aviso = criar("p", "", { role: "status" });
++  const midias = { logo: d.logo ?? null, foto: d.foto ?? null };
++  const adicionar = (nome, rotulo) => midia(empresa, nome, rotulo, midias[nome], chave => {
++    midias[nome] = chave;
++    form.dataset.midias = JSON.stringify(midias);
++  });
++  const endereco = secao("Endereço comercial privado");
++  endereco.append(criar("p", "O endereço comercial fica na Gestão Comercial."));
++  for (const [rotulo, nome] of enderecoCampos) endereco.append(campo(rotulo, "end_" + nome, { valor: d.endereco?.[nome], maxlength: 120 }));
++  const desc = campo("Descrição", "descricao", { tipo: "textarea", valor: d.descricao, maxlength: 600 });
++  const contador = criar("small", "", { "aria-live": "polite" });
++  desc.append(contador);
++  const descInput = desc.querySelector("textarea");
++  const contar = () => { contador.textContent = descInput.value.length + " / 600"; };
++  descInput.addEventListener("input", contar);
++  contar();
++  const envio = botao("Enviar para aprovação");
++  envio.value = "enviar";
++  form.append(campo("Nome público", "nome", { valor: d.nome, maxlength: 100, required: "" }),
++    campo("Segmento", "segmento", { valor: d.segmento ?? "", required: "",
++      opcoes: [["","Selecione"], ...ficha.segmentos.map(s => [s.codigo, s.rotulo])] }),
++    campo("Bairro ou setor", "bairro", { valor: d.bairro, maxlength: 100 }), desc, endereco,
++    campo("Telefone comercial", "telefone", { tipo: "tel", valor: d.telefone, maxlength: 16 }),
++    campo("Solicitar exibição pública do telefone", "exibir_telefone", { tipo: "checkbox", valor: d.exibir_telefone }),
++    campo("WhatsApp comercial para pós-pedido", "whatsapp", { tipo: "tel", valor: d.whatsapp, maxlength: 16 }),
++    campo("Autorizar revisão do WhatsApp para suporte pós-pedido", "autoriza_whatsapp", { tipo: "checkbox", valor: Boolean(d.whatsapp) }),
++    adicionar("logo", "Logotipo"), adicionar("foto", "Foto da loja"), aviso, botao("Salvar rascunho"), envio);
++  form.dataset.midias = JSON.stringify(midias);
++  acaoForm(form, aviso, async (valores, acao, requisicao) => {
++    const enviar = acao === "enviar";
++    await salvarFicha(empresa, ficha.revisao, dadosFicha(valores, midias), enviar, requisicao);
++    recarregar(enviar ? "Ficha enviada para aprovação." : "Rascunho salvo.");
++  });
++  painel.append(form);
++  return painel;
++}
+diff --git a/estacao-delivery/interface/painel-cg.mjs b/estacao-delivery/interface/painel-cg.mjs
+new file mode 100644
+index 0000000..6e5e9aa
+--- /dev/null
++++ b/estacao-delivery/interface/painel-cg.mjs
+@@ -0,0 +1,43 @@
++import { contextoCg } from "../dados/cg.mjs";
++import { criar, botao } from "./componentes-cg.mjs";
++import { montarFichaCg } from "./ficha-cg.mjs";
++import { montarAgendaCg } from "./agenda-cg.mjs";
++
++export function prepararEdCg(area) {
++  const raiz = criar("section", null, { id: "ed-cg", "aria-labelledby": "ed-cg-titulo" });
++  let controle;
++  async function abrir(empresa, aviso = "") {
++    controle?.abort();
++    controle = new AbortController();
++    const { signal } = controle;
++    raiz.remove();
++    raiz.replaceChildren();
++    if (!empresa) return;
++    try {
++      const contexto = await contextoCg(empresa, signal);
++      if (signal.aborted || (!contexto.ficha && !contexto.agenda)) return;
++      const titulo = criar("h2", "Estação Delivery", { id: "ed-cg-titulo" });
++      const status = criar("p", aviso || "Carregando Estação Delivery…", { role: "status" });
++      const atualizar = botao("Recarregar Estação Delivery", "button");
++      atualizar.onclick = () => abrir(empresa);
++      raiz.append(titulo, status, atualizar);
++      area.prepend(raiz);
++      if (!document.getElementById("ed-cg-css")) document.head.append(criar("link", null, {
++        rel: "stylesheet", href: "/estacao-delivery/cg.css", id: "ed-cg-css"
++      }));
++      const anotar = mensagem => { if (!signal.aborted) void abrir(empresa, mensagem); };
++      const paineis = await Promise.all([
++        contexto.ficha ? montarFichaCg(empresa, contexto, anotar) : null,
++        contexto.agenda ? montarAgendaCg(empresa, anotar) : null
++      ]);
++      if (signal.aborted) return;
++      status.textContent = aviso;
++      if (contexto.ficha) raiz.append(criar("p", contexto.retirada ? "Retirada habilitada pela Central." : "Retirada desabilitada pela Central."),
++        criar("p", contexto.entrega ? "Entrega disponível no Cardápio Online." : "Entrega indisponível no Cardápio Online."));
++      raiz.append(...paineis.filter(Boolean));
++    } catch {
++      if (!signal.aborted && raiz.isConnected) raiz.querySelector('[role="status"]').textContent = "Não foi possível carregar a Estação Delivery.";
++    }
++  }
++  return abrir;
++}
+diff --git a/estacao-delivery/regras/agenda-cg.mjs b/estacao-delivery/regras/agenda-cg.mjs
+new file mode 100644
+index 0000000..7142193
+--- /dev/null
++++ b/estacao-delivery/regras/agenda-cg.mjs
+@@ -0,0 +1,23 @@
++export const dias = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira",
++  "Sexta-feira", "Sábado", "Domingo"];
++
++export function formatarHora(minutos) {
++  if (minutos == null) return "";
++  const dia = minutos % 1440;
++  return [Math.floor(dia / 60), dia % 60].map(v => String(v).padStart(2, "0")).join(":");
++}
++
++export function turnosDosCampos(valores, prefixo) {
++  return [1, 2].flatMap(ordem => {
++    const a = valores[prefixo + "inicio" + ordem];
++    const b = valores[prefixo + "fim" + ordem];
++    if (!a && !b) return [];
++    if (!a || !b) throw new Error("Preencha início e fim de cada turno.");
++    const minutos = hora => hora.split(":").map(Number).reduce((h, m) => h * 60 + m);
++    const inicio = minutos(a);
++    const fim = minutos(b);
++    return [{ ordem, inicio, fim: fim <= inicio ? fim + 1440 : fim }];
++  });
++}
++
++export const dataUtc = valor => valor ? new Date(valor).toISOString().slice(0, 16) : "";
+diff --git a/estacao-delivery/regras/ficha-cg.mjs b/estacao-delivery/regras/ficha-cg.mjs
+new file mode 100644
+index 0000000..0acfdf0
+--- /dev/null
++++ b/estacao-delivery/regras/ficha-cg.mjs
+@@ -0,0 +1,36 @@
++export const enderecoCampos = [
++  ["Logradouro", "logradouro"], ["Número", "numero"], ["Complemento", "complemento"],
++  ["Bairro", "bairro"], ["Município", "cidade"], ["UF", "uf"], ["CEP", "cep"]
++];
++
++const estados = new Map([
++  ["rascunho", "Rascunho"], ["enviada", "Enviada para aprovação"], ["aprovada", "Aprovada"],
++  ["reprovada", "Reprovada"], ["substituida", "Substituída"]
++]);
++
++export function statusFicha(ficha, suspensa) {
++  const pendente = estados.get(ficha.estado) ?? "Sem ficha";
++  const publicado = ficha.publicada == null ? "Sem revisão publicada"
++    : "Revisão " + ficha.publicada + (ficha.publicacao === "publicada" ? " aprovada e publicada" : " despublicada");
++  return { pendente, publicado, suspensa };
++}
++
++export function dadosFicha(valores, midias) {
++  const endereco = Object.fromEntries(enderecoCampos.map(([, k]) => [k, valores["end_" + k].trim()]).filter(([, v]) => v));
++  if (Object.keys(endereco).length) {
++    if (endereco.cep) endereco.cep = endereco.cep.replace(/[\s-]/g, "");
++    if (endereco.uf) endereco.uf = endereco.uf.toUpperCase();
++    if (enderecoCampos.some(([, k]) => k !== "complemento" && !endereco[k]))
++      throw new Error("Preencha o endereço comercial completo ou deixe todos os campos vazios.");
++  }
++  const telefone = valores.telefone.trim() || null;
++  const whatsapp = valores.whatsapp.trim() || null;
++  if ([telefone, whatsapp].filter(Boolean).some(n => !/^\+[1-9][0-9]{7,14}$/.test(n)))
++    throw new Error("Informe números no formato internacional, como +5562999999999.");
++  if (valores.exibir_telefone && !telefone) throw new Error("Informe o telefone antes de solicitar a exibição.");
++  if (whatsapp && !valores.autoriza_whatsapp)
++    throw new Error("Confirme que o WhatsApp foi autorizado para suporte pós-pedido antes de solicitar a revisão.");
++  return { nome: valores.nome.trim(), segmento: valores.segmento, bairro: valores.bairro.trim(),
++    descricao: valores.descricao.trim(), endereco: Object.keys(endereco).length ? endereco : null,
++    telefone, exibir_telefone: Boolean(valores.exibir_telefone), whatsapp, ...midias };
++}
+diff --git a/estacao-delivery/regras/recebimento.mjs b/estacao-delivery/regras/recebimento.mjs
+new file mode 100644
+index 0000000..1702662
+--- /dev/null
++++ b/estacao-delivery/regras/recebimento.mjs
+@@ -0,0 +1,4 @@
++export function opcoesRecebimento(capacidades, mesa) {
++  if (mesa || !capacidades) return null;
++  return { entrega: capacidades.entrega === true, retirada: capacidades.retirada === true };
++}
+diff --git a/lib/ed-imagem.mjs b/lib/ed-imagem.mjs
+new file mode 100644
+index 0000000..f264801
+--- /dev/null
++++ b/lib/ed-imagem.mjs
+@@ -0,0 +1,33 @@
++import sharp from "sharp";
++
++const maxEntrada = 2 * 1024 * 1024;
++const maxSaida = 400 * 1024;
++const tipos = {
++  jpeg: b => b[0] === 255 && b[1] === 216 && b[2] === 255,
++  png: b => b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
++  webp: b => b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP"
++};
++
++export async function validarImagemEd(base64) {
++  if (typeof base64 !== "string" || base64.length > Math.ceil(maxEntrada / 3) * 4 ||
++      base64.length % 4 !== 0 || /[^a-z0-9+/=]/i.test(base64)) throw new Error("Arquivo inválido ou superior a 2 MB.");
++  const recebido = Buffer.from(base64, "base64");
++  if (recebido.length > maxEntrada || recebido.toString("base64") !== base64)
++    throw new Error("Arquivo inválido ou superior a 2 MB.");
++  const tipo = Object.keys(tipos).find(formato => tipos[formato](recebido));
++  if (!tipo) throw new Error("Envie uma imagem JPEG, PNG ou WebP.");
++  const imagem = sharp(recebido, { limitInputPixels: 12_000_000, failOn: "warning" });
++  try {
++    const meta = await imagem.metadata();
++    if (meta.format !== tipo || (meta.pages ?? 1) !== 1 || !meta.width || !meta.height)
++      throw new Error("Formato ou dimensões incompatíveis.");
++    // O Sharp remove os metadados por padrão. rotate() aplica a orientação antes disso.
++    const convertido = await imagem.rotate().resize(1280, 1280, {
++      fit: "inside", withoutEnlargement: true
++    }).webp({ quality: 78 }).toBuffer();
++    if (convertido.length > maxSaida) throw new Error("Imagem acima do tamanho de saída.");
++    return convertido;
++  } catch {
++    throw new Error("Imagem incompatível, corrompida ou acima do limite.");
++  }
++}
+diff --git a/lib/ed-midia.mjs b/lib/ed-midia.mjs
+new file mode 100644
+index 0000000..7a4f45e
+--- /dev/null
++++ b/lib/ed-midia.mjs
+@@ -0,0 +1,71 @@
++import { createHash } from "node:crypto";
++import { chamarSupabasePainel, uuid } from "./painel-sessao.mjs";
++import { validarImagemEd } from "./ed-imagem.mjs";
++
++const chaveValida = /^[a-f0-9]{32}$/;
++const rpc = (chamar, nome, dados) => chamar("/rest/v1/rpc/" + nome, {
++  method: "POST", body: JSON.stringify(dados)
++});
++
++async function autorizado(chamar, empresa, chave) {
++  const r = await rpc(chamar, "ed_cg_midia_acesso", { p_empresa: empresa, p_chave: chave });
++  const dados = await r.json();
++  if (r.ok) return dados;
++  const status = { P0002: 404, P0429: 429, "42501": 403, "22023": 400 }[dados?.code] ?? r.status;
++  throw Object.assign(new Error("Mídia indisponível para esta loja."), { status });
++}
++
++export async function midiaEd(req, res) {
++  res.setHeader("Cache-Control", "private, no-store");
++  res.setHeader("X-Content-Type-Options", "nosniff");
++  if (req.method !== "POST") return res.status(405).end();
++  const authorization = req.headers.authorization;
++  if (typeof authorization !== "string" || !/^Bearer \S+$/.test(authorization)) return res.status(401).end();
++  const { empresa, chave, imagem } = req.body ?? {};
++  if (typeof empresa !== "string" || !uuid.test(empresa) || (chave != null && !chaveValida.test(chave)))
++    return res.status(400).json({ erro: "Dados da imagem inválidos." });
++  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: servico } = process.env;
++  const chamar = chamarSupabasePainel(authorization);
++  if (!url || !servico || !chamar) return res.status(503).json({ erro: "Serviço de imagens indisponível." });
++  const headers = { apikey: servico, Authorization: "Bearer " + servico };
++  const storage = (objeto, opcoes) => fetch(new URL("/storage/v1/object/" + objeto, url),
++    { ...opcoes, signal: AbortSignal.timeout(8000) });
++  try {
++    const acesso = await autorizado(chamar, empresa, chave ?? null);
++    if (chave != null) {
++      const esperado = empresa.toLowerCase() + "/" + chave + ".webp";
++      if (acesso.objeto !== esperado) return res.status(404).end();
++      const r = await storage("authenticated/ed-rascunhos/" + esperado, { headers });
++      if (!r.ok) return res.status(r.status === 404 ? 404 : 502).end();
++      const bytes = Buffer.from(await r.arrayBuffer());
++      if (bytes.length > 400 * 1024) return res.status(502).end();
++      return res.status(200).json({ imagem: bytes.toString("base64") });
++    }
++    let bytes;
++    try { bytes = await validarImagemEd(imagem); }
++    catch (erro) { return res.status(400).json({ erro: erro.message }); }
++    const id = createHash("sha256").update(bytes).digest("hex").slice(0, 32);
++    const atual = await autorizado(chamar, empresa, null);
++    if (atual.ator !== acesso.ator) return res.status(403).end();
++    const envio = await storage("ed-rascunhos/" + empresa.toLowerCase() + "/" + id + ".webp", {
++      method: "POST", body: bytes, headers: { ...headers, "Content-Type": "image/webp", "x-upsert": "false" }
++    });
++    if (!envio.ok) {
++      const erro = await envio.json().catch(() => null);
++      if (envio.status !== 409 && erro?.error !== "Duplicate" && erro?.code !== "ResourceAlreadyExists")
++        return res.status(502).json({ erro: "Falha ao guardar a imagem." });
++    }
++    const r = await fetch(new URL("/rest/v1/rpc/ed_servico_registrar_midia", url), {
++      method: "POST", signal: AbortSignal.timeout(6500),
++      headers: { ...headers, "Content-Type": "application/json" },
++      body: JSON.stringify({ p_empresa: empresa, p_autor: atual.ator, p_chave: id })
++    });
++    const gravada = await r.json();
++    if (!r.ok || gravada !== id) return res.status(gravada?.code === "P0429" ? 429 : 502)
++      .json({ erro: "Falha ao registrar a imagem." });
++    res.setHeader("Content-Type", "application/json");
++    return res.status(200).json({ chave: id, imagem: bytes.toString("base64") });
++  } catch (erro) {
++    return res.status(erro.status ?? 502).json({ erro: "Mídia indisponível para esta loja." });
++  }
++}
+diff --git a/package-lock.json b/package-lock.json
+new file mode 100644
+index 0000000..43b7723
+--- /dev/null
++++ b/package-lock.json
+@@ -0,0 +1,647 @@
++{
++  "name": "estacao-delivery-fase3-cg",
++  "lockfileVersion": 3,
++  "requires": true,
++  "packages": {
++    "": {
++      "dependencies": {
++        "sharp": "0.35.6"
++      }
++    },
++    "node_modules/@emnapi/runtime": {
++      "version": "1.11.3",
++      "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.3.tgz",
++      "integrity": "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
++    "node_modules/@img/colour": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz",
++      "integrity": "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@img/sharp-darwin-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-darwin-arm64/-/sharp-darwin-arm64-0.35.6.tgz",
++      "integrity": "sha512-KYADSb7k/uEBsH4qROTt7d3Kyw/6EhJ7U3cfAnS3lNLahelMWpLkCNkkYQEcC0fvo2B5v4zbRS+iNvcARKS57A==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-darwin-arm64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-darwin-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-darwin-x64/-/sharp-darwin-x64-0.35.6.tgz",
++      "integrity": "sha512-JmPryNzWaIMVgJp0wtGH9Cnzg2y9iZBCh0ZpydpjX81GrrJ6TV5fdZ2iqY/41dzXZNi7zUfNCrOEO/gyxb9WzA==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-darwin-x64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-freebsd-wasm32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-freebsd-wasm32/-/sharp-freebsd-wasm32-0.35.6.tgz",
++      "integrity": "sha512-LJKJXPzEEodPm/sxojGM3Hyw+ZRLEyiGWb7kbFSKp45Myu5z6Nz8AtXvPxRPYLqrovf57fVx2vMJjp8QpyK1kw==",
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "dependencies": {
++        "@img/sharp-wasm32": "0.35.6"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-darwin-arm64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-darwin-arm64/-/sharp-libvips-darwin-arm64-1.3.5.tgz",
++      "integrity": "sha512-MJiGpG6czDeMzK6UdnrrCLYJEouGtLtsqiZZK8MOk0i+GPuKQ+lcpt7Hdi28h5Q0PLGpgTSm1AdWtAxSn6CD+A==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-darwin-x64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-darwin-x64/-/sharp-libvips-darwin-x64-1.3.5.tgz",
++      "integrity": "sha512-jFJxbGYWkY2heVwjNBMGq0C3p/iXO185mnTXXHmMsSU++/gUJRKRaeyEkNXAMq4/G5S+0wgI9cgJi6uPI+N1xw==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-arm": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm/-/sharp-libvips-linux-arm-1.3.5.tgz",
++      "integrity": "sha512-rxz62CIW3nu8nVQtjNzLsxU3I590vF3KyD5WIlGAxkFRAF8SRgCxuwJDxMUDFoRXDohHFuBO9l3KNOBY4FfPzQ==",
++      "cpu": [
++        "arm"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-arm64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm64/-/sharp-libvips-linux-arm64-1.3.5.tgz",
++      "integrity": "sha512-uobFASVW42cKPBb+Vzk/ISzq9POzJ2BurZFvZqamTctzBxcAHc8mOBg3m+kxywHoDaOFziZeTg6uCcMv3s3vkA==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-ppc64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-ppc64/-/sharp-libvips-linux-ppc64-1.3.5.tgz",
++      "integrity": "sha512-GGNQrxW1GlzSrAYU1s0e6Uf8w24xefGnqxdeC5nebMq/3vG5zhn1nejvUOEmCP97K2W8OnE3jkz+mJiYZonR9g==",
++      "cpu": [
++        "ppc64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-riscv64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-riscv64/-/sharp-libvips-linux-riscv64-1.3.5.tgz",
++      "integrity": "sha512-GPkVkpYZ0SUIntq4rVW5rdw9MDYCMHnRk4rk7jUb9kyBHaK4hZIyzaco5c4scbcOrihrx00ju2moYIVwaQb76g==",
++      "cpu": [
++        "riscv64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-s390x": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-s390x/-/sharp-libvips-linux-s390x-1.3.5.tgz",
++      "integrity": "sha512-euEyiYAiYzQsQaMiD2ozdHIhv6z7zpQAQ/+DF4U+rK+WX5O/HOtoUG4gzE9RDG3SnH14fjmb0doIETOmSXIXnQ==",
++      "cpu": [
++        "s390x"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-x64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.5.tgz",
++      "integrity": "sha512-3VGDsRGFGVidz6AIeLWYxNlo6yZizVkEr0O3dgex6rsNHtCm6jgIj6bseSfOamn8Nq/Hcw6JZ9TxTT5ASjy+Sg==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linuxmusl-arm64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.5.tgz",
++      "integrity": "sha512-9HL8D3phclHet2O7tYDc2iCvXWwK53K2Aq8vAhyRP0sGlaaPkNrjPSIHB0Zv70OV/k2XEOfM/R/TOQZf5YqTuA==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linuxmusl-x64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.5.tgz",
++      "integrity": "sha512-jqKulDPZucLJvnGhItA8h48eIiV8NbN5pPhYfv2KOYAA7JhuKSLIyrkhXcSoOpeTGpp6M9ALEPWR3WSD1lWTFg==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-linux-arm": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm/-/sharp-linux-arm-0.35.6.tgz",
++      "integrity": "sha512-Bt+upJ9wz8U77LRFAX+Js8m4YV77rSJzQaproiujWp+iuGixrb5K7fiB45r4z6Ggr2bNKtwOTAAYz/QwfLtGjw==",
++      "cpu": [
++        "arm"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-arm": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.6.tgz",
++      "integrity": "sha512-XcdFuf3VFqBnbe6GzK2HJVrm4qxZFjvVt7MUO3+kIY2vVVt92/6RgnFlyYPr2jIMMYh2L0u3y6Cu51W+vlDeXg==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-arm64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-ppc64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-ppc64/-/sharp-linux-ppc64-0.35.6.tgz",
++      "integrity": "sha512-kjOL3DyNNtMZp/yMMNjak5F0LrAB0tdkI23mq5vLBqKBbT/z4+Xm3BIt588j/1OIuj2/zT37B6HuuL65KLDUJQ==",
++      "cpu": [
++        "ppc64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-ppc64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-riscv64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-riscv64/-/sharp-linux-riscv64-0.35.6.tgz",
++      "integrity": "sha512-Py3xmzx9Kdfon125Y8mhUxty+8HT002EZvXpO/5ChlBUssL7/wTsdioqe90ssgcKUacBIY6XPWDCNy3ga3vO7g==",
++      "cpu": [
++        "riscv64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-riscv64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-s390x": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-s390x/-/sharp-linux-s390x-0.35.6.tgz",
++      "integrity": "sha512-zaUowlVkx7BNhLh4FwTiR3rPK24BzgdS31V2FBdYZPVPqCjevlWj+UyoEvAjUEsaVAIBBWvJ3ykExLgMAIz/rQ==",
++      "cpu": [
++        "s390x"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-s390x": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.6.tgz",
++      "integrity": "sha512-z3/TzV7HWy04uyYKJwZPoUIbiKeFhDZCfDbnSs8QidcXNT+EIWm5TqveYCRqcpN3prdZsG4rp58ImdPZXmeKQQ==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "glibc"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-x64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linuxmusl-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.6.tgz",
++      "integrity": "sha512-1Zm1Fls7MArY5PYUDb9NXjm12oKCmhMoT0gd2u+gIzzXURtEe00Z7iBOYmgHmeSOk2vnQt1mQ73wvnRoWLT5Ag==",
++      "cpu": [
++        "arm64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linuxmusl-arm64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linuxmusl-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.6.tgz",
++      "integrity": "sha512-PW4giS1EckJ9xRssMaqByoapbipIlHqeisneFxzyMfe6DzWm7l0n7P/6pYXisNKVG0YCLpGi2O7SHlap0qn7Fg==",
++      "cpu": [
++        "x64"
++      ],
++      "libc": [
++        "musl"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linuxmusl-x64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-wasm32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.6.tgz",
++      "integrity": "sha512-rHnklXQRJbyqcbSXK6mKSep9M9XM70xtiYQfwmlgzlWDgXutzvDXRL8Si2lYleuypW1VENqZoupsiKJEaS0kjg==",
++      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
++      "optional": true,
++      "dependencies": {
++        "@emnapi/runtime": "^1.11.3"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-webcontainers-wasm32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-webcontainers-wasm32/-/sharp-webcontainers-wasm32-0.35.6.tgz",
++      "integrity": "sha512-N7Bw58M1wpNGLdW7i0PQ79Mrp9btFePJEee68kD1ucxBcMbEwbQHGrzClqDZ1S7eNDK5LuSqs661VwW9LilAlA==",
++      "cpu": [
++        "wasm32"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "dependencies": {
++        "@img/sharp-wasm32": "0.35.6"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-win32-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-arm64/-/sharp-win32-arm64-0.35.6.tgz",
++      "integrity": "sha512-KpzGhqW+gri4DQI2qWNSWFluXyX6Ads+9I+zAvfTzBJGPV77M8fx7pNSrt/U9LiYpgQwLFxINl0QpKckYD5h3A==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-win32-ia32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.6.tgz",
++      "integrity": "sha512-c/6yly6sQDY0C4f95WJ798K6pkzVETMrxCoWeaZAS7G/GKdQAgJXZZ410KhTle0xsmVYn1APJgiuSERRIgX4FQ==",
++      "cpu": [
++        "ia32"
++      ],
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": "^20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-win32-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-x64/-/sharp-win32-x64-0.35.6.tgz",
++      "integrity": "sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/detect-libc": {
++      "version": "2.1.2",
++      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
++      "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=8"
++      }
++    },
++    "node_modules/semver": {
++      "version": "7.8.6",
++      "resolved": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz",
++      "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==",
++      "license": "ISC",
++      "bin": {
++        "semver": "bin/semver.js"
++      },
++      "engines": {
++        "node": ">=10"
++      }
++    },
++    "node_modules/sharp": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/sharp/-/sharp-0.35.6.tgz",
++      "integrity": "sha512-6MTx2/BiKtKIqmYG49Rovjaw9pSk/CM8w4Dy6gMCPFKw+ZpK/icwIJQnEGlkIzCR+HS4arUBzxNM6sE9CgNyeA==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@img/colour": "^1.1.0",
++        "detect-libc": "^2.1.2",
++        "semver": "^7.8.6"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-darwin-arm64": "0.35.6",
++        "@img/sharp-darwin-x64": "0.35.6",
++        "@img/sharp-freebsd-wasm32": "0.35.6",
++        "@img/sharp-libvips-darwin-arm64": "1.3.5",
++        "@img/sharp-libvips-darwin-x64": "1.3.5",
++        "@img/sharp-libvips-linux-arm": "1.3.5",
++        "@img/sharp-libvips-linux-arm64": "1.3.5",
++        "@img/sharp-libvips-linux-ppc64": "1.3.5",
++        "@img/sharp-libvips-linux-riscv64": "1.3.5",
++        "@img/sharp-libvips-linux-s390x": "1.3.5",
++        "@img/sharp-libvips-linux-x64": "1.3.5",
++        "@img/sharp-libvips-linuxmusl-arm64": "1.3.5",
++        "@img/sharp-libvips-linuxmusl-x64": "1.3.5",
++        "@img/sharp-linux-arm": "0.35.6",
++        "@img/sharp-linux-arm64": "0.35.6",
++        "@img/sharp-linux-ppc64": "0.35.6",
++        "@img/sharp-linux-riscv64": "0.35.6",
++        "@img/sharp-linux-s390x": "0.35.6",
++        "@img/sharp-linux-x64": "0.35.6",
++        "@img/sharp-linuxmusl-arm64": "0.35.6",
++        "@img/sharp-linuxmusl-x64": "0.35.6",
++        "@img/sharp-webcontainers-wasm32": "0.35.6",
++        "@img/sharp-win32-arm64": "0.35.6",
++        "@img/sharp-win32-ia32": "0.35.6",
++        "@img/sharp-win32-x64": "0.35.6"
++      },
++      "peerDependenciesMeta": {
++        "@types/node": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/tslib": {
++      "version": "2.9.1",
++      "resolved": "https://registry.npmjs.org/tslib/-/tslib-2.9.1.tgz",
++      "integrity": "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==",
++      "license": "0BSD",
++      "optional": true
++    }
++  }
++}
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..565d07d
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,5 @@
++{
++  "dependencies": {
++    "sharp": "0.35.6"
++  }
++}
+diff --git a/supabase/migrations/20261203110001_ed_cg_fichas.sql b/supabase/migrations/20261203110001_ed_cg_fichas.sql
+new file mode 100644
+index 0000000..60b1f60
+--- /dev/null
++++ b/supabase/migrations/20261203110001_ed_cg_fichas.sql
+@@ -0,0 +1,202 @@
++-- Gestão comercial: campos controlados, rascunho e submissão isolados por empresa.
++begin;
++create table ed_privado.segmentos (
++  codigo text primary key,
++  rotulo text not null unique
++);
++insert into ed_privado.segmentos values
++  ('restaurante','Restaurante'),('lanchonete','Lanchonete'),('padaria','Padaria e confeitaria'),
++  ('cafe','Café'),('mercado','Mercado e mercearia'),('pizzaria','Pizzaria'),
++  ('doces','Doces e sobremesas'),('outros','Outros comércios');
++alter table ed_privado.segmentos enable row level security;
++revoke all on ed_privado.segmentos from public,anon,authenticated,service_role;
++
++alter table ed_privado.fichas_revisoes
++  add column segmento_codigo text references ed_privado.segmentos(codigo),
++  add column bairro text check (char_length(bairro)<=100),
++  add column descricao text check (char_length(descricao)<=600),
++  add column endereco_comercial jsonb check (jsonb_typeof(endereco_comercial)='object'),
++  add column telefone_comercial text check (telefone_comercial collate "C" ~ '^\+[1-9][0-9]{7,14}$'),
++  add column exibir_telefone boolean not null default false,
++  add column whatsapp_comercial text check (whatsapp_comercial collate "C" ~ '^\+[1-9][0-9]{7,14}$'),
++  add check (not exibir_telefone or telefone_comercial is not null);
++
++create or replace function ed_privado.congelar_revisao()
++returns trigger language plpgsql set search_path = '' as $$
++begin
++  if tg_op = 'INSERT' then
++    if new.estado = 'rascunho' then return new; end if;
++  elsif tg_op = 'DELETE' then
++    if old.estado = 'rascunho' then return old; end if;
++  elsif (new.empresa_id,new.revisao,new.revisao_vinculo,new.autor_id,new.criado_em)
++    is not distinct from (old.empresa_id,old.revisao,old.revisao_vinculo,old.autor_id,old.criado_em) then
++    if old.estado = 'rascunho' and new.estado in ('rascunho','enviada') then return new; end if;
++    if to_jsonb(new)-'estado' = to_jsonb(old)-'estado'
++      and ((old.estado='enviada' and new.estado in ('reprovada','aprovada','substituida'))
++        or (old.estado='aprovada' and new.estado='substituida')) then return new; end if;
++  end if;
++  raise exception using errcode = '23514', message = 'Revisão congelada ou transição inválida';
++end
++$$;
++
++create function ed_privado.cg_autor(p_empresa uuid,p_flag text,p_escrita boolean default true)
++returns uuid language plpgsql stable set search_path='' as $$
++declare contexto jsonb;
++begin
++  if p_empresa is null then raise insufficient_privilege; end if;
++  if p_escrita then contexto:=public.painel_contexto_operacional(p_empresa);
++  else contexto:=public.painel_contexto_sessao(p_empresa); end if;
++  if contexto->>'escopo' is distinct from 'loja' or not coalesce(contexto->'perfis' ? 'gestor',false)
++    or (p_flag is not null and not ed_privado.flag_ativa(p_empresa,p_flag)) then
++    raise insufficient_privilege;
++  end if;
++  return auth.uid();
++end
++$$;
++
++create function ed_privado.cg_auditar(p_autor uuid,p_empresa uuid,p_acao text,p_antes jsonb,
++  p_depois jsonb,p_requisicao uuid,p_dados jsonb)
++returns jsonb language plpgsql set search_path='' as $$
++begin
++  insert into painel_privado.auditoria(autor_id,escopo,empresa_id,acao,entidade,entidade_id,antes,depois,requisicao_id)
++    values(p_autor,'loja',p_empresa,p_acao,'empresa',p_empresa::text,p_antes,
++      p_depois||jsonb_build_object('impressao',ed_privado.ca_impressao(p_dados)),p_requisicao);
++  return p_depois;
++end
++$$;
++
++create function public.ed_cg_contexto(p_empresa uuid)
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.cg_autor(p_empresa,null,false);
++  ficha boolean := ed_privado.flag_ativa(p_empresa,'ed_cg');
++  agenda boolean := ed_privado.flag_ativa(p_empresa,'ed_agenda');
++  resultado jsonb;
++begin
++  if not (ficha or agenda) then return jsonb_build_object('ficha',false,'agenda',false); end if;
++  select jsonb_build_object('ficha',ficha,'agenda',agenda,'vinculada',v.empresa_id is not null,
++    'retirada',coalesce(r.retirada_habilitada and r.validado_em is not null,false),
++    'entrega',e.oferece_entrega,'suspensa',st.efetivo in ('bloqueada_total','bloqueada_parcial'))
++    into resultado
++  from public.empresas e left join ed_privado.estabelecimentos v on v.empresa_id=e.id
++  left join ed_privado.retirada r on r.empresa_id=e.id
++  cross join lateral painel_privado.situacao_empresa(e.id) st where e.id=p_empresa;
++  return resultado;
++end
++$$;
++
++create function public.ed_cg_ficha(p_empresa uuid)
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare resultado jsonb;
++begin
++  perform ed_privado.cg_autor(p_empresa,'ed_cg',false);
++  select jsonb_build_object('revisao',coalesce(f.revisao,0),'estado',f.estado,
++    'publicacao',p.estado,'publicada',p.revisao_aprovada,
++    'dados',case when f.revisao is not null then jsonb_build_object('nome',f.nome,'segmento',f.segmento_codigo,
++      'bairro',f.bairro,'descricao',f.descricao,'endereco',f.endereco_comercial,'telefone',f.telefone_comercial,
++      'exibir_telefone',f.exibir_telefone,'whatsapp',f.whatsapp_comercial,'logo',f.logo_chave,'foto',f.foto_chave)
++      else jsonb_build_object('nome',e.nome) end,
++    'motivo',(select a.motivo from painel_privado.auditoria a where a.acao='ed.ficha.reprovar'
++      and a.entidade_id=e.id::text and a.depois->>'ficha'=f.revisao::text order by a.ocorrido_em desc limit 1),
++    'segmentos',(select jsonb_agg(jsonb_build_object('codigo',s.codigo,'rotulo',s.rotulo) order by s.rotulo) from ed_privado.segmentos s))
++      into resultado from public.empresas e
++    left join ed_privado.publicacoes p on p.empresa_id=e.id
++    left join lateral (select * from ed_privado.fichas_revisoes f where f.empresa_id=e.id order by f.revisao desc limit 1) f on true
++    where e.id=p_empresa;
++  return resultado;
++end
++$$;
++
++create function ed_privado.cg_endereco(p_endereco jsonb)
++returns jsonb language plpgsql immutable set search_path='' as $$
++declare campo text;
++begin
++  if p_endereco is null or p_endereco='null'::jsonb then return null; end if;
++  if jsonb_typeof(p_endereco)<>'object' or not p_endereco ?& array['logradouro','numero','bairro','cidade','uf','cep']
++    then raise invalid_parameter_value; end if;
++  for campo in select jsonb_object_keys(p_endereco) loop
++    if campo not in ('logradouro','numero','bairro','cidade','uf','cep','complemento')
++       or jsonb_typeof(p_endereco->campo)<>'string'
++       or char_length(btrim(p_endereco->>campo)) not between 1 and 120 then raise invalid_parameter_value; end if;
++  end loop;
++  if p_endereco->>'cep' !~ '^[0-9]{8}$' or p_endereco->>'uf' !~
++    '^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$'
++    then raise invalid_parameter_value; end if;
++  return p_endereco;
++end
++$$;
++
++create function public.ed_cg_salvar_ficha(p_empresa uuid,p_base bigint,p_dados jsonb,p_enviar boolean,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.cg_autor(p_empresa,'ed_cg');
++  acao constant text := 'ed.cg.ficha';
++  requisicao jsonb := jsonb_build_array(p_empresa,p_base,p_dados,p_enviar);
++  retorno jsonb;
++  atual bigint;
++  vinculo bigint;
++  rotulo text;
++  estado text := case when p_enviar then 'enviada' else 'rascunho' end;
++begin
++  if p_base is null or p_enviar is null or jsonb_typeof(p_dados) is distinct from 'object'
++     or octet_length(p_dados::text)>8000
++     or exists(select 1 from jsonb_object_keys(p_dados) k where k not in (
++       'nome','segmento','bairro','descricao','endereco','telefone','exibir_telefone','whatsapp','logo','foto'))
++     or exists(select 1 from jsonb_each(p_dados) d where
++       (d.key not in ('endereco','exibir_telefone') and jsonb_typeof(d.value) not in ('string','null'))
++       or (d.key='exibir_telefone' and jsonb_typeof(d.value)<>'boolean')) then
++    raise invalid_parameter_value;
++  end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,requisicao);
++  if retorno is not null then return retorno; end if;
++  perform 1 from public.empresas where id=p_empresa for update;
++  perform ed_privado.cg_autor(p_empresa,'ed_cg');
++  select revisao_vinculo into vinculo from ed_privado.estabelecimentos where empresa_id=p_empresa for share;
++  if not found then raise invalid_parameter_value using message='Vínculo com cidade necessário'; end if;
++  select coalesce(max(revisao),0) into atual from ed_privado.fichas_revisoes where empresa_id=p_empresa;
++  if p_base<>atual then raise unique_violation using message='Ficha alterada, recarregue'; end if;
++  select s.rotulo into rotulo from ed_privado.segmentos s where s.codigo=p_dados->>'segmento';
++  if rotulo is null then raise invalid_parameter_value using message='Segmento inválido'; end if;
++  if p_enviar and p_dados->>'logo' is null and p_dados->>'foto' is null then
++    raise invalid_parameter_value using message='Inclua o logotipo ou a foto antes de enviar';
++  end if;
++  insert into ed_privado.fichas_revisoes(empresa_id,revisao,revisao_vinculo,autor_id,nome,segmento,
++    segmento_codigo,bairro,descricao,endereco_comercial,telefone_comercial,exibir_telefone,whatsapp_comercial,logo_chave,foto_chave)
++    values(p_empresa,atual+1,vinculo,autor,btrim(p_dados->>'nome'),rotulo,p_dados->>'segmento',
++      nullif(btrim(p_dados->>'bairro'),''),nullif(btrim(p_dados->>'descricao'),''),ed_privado.cg_endereco(p_dados->'endereco'),
++      p_dados->>'telefone',coalesce((p_dados->>'exibir_telefone')::boolean,false),p_dados->>'whatsapp',
++      p_dados->>'logo',p_dados->>'foto');
++  if p_enviar then
++    update ed_privado.fichas_revisoes f set estado='substituida' where f.empresa_id=p_empresa and f.estado='enviada';
++    update ed_privado.previews p set revogado_em=clock_timestamp() where p.empresa_id=p_empresa and p.revogado_em is null;
++    update ed_privado.fichas_revisoes set estado='enviada' where empresa_id=p_empresa and revisao=atual+1;
++  end if;
++  return ed_privado.cg_auditar(autor,p_empresa,acao,jsonb_build_object('revisao',atual),
++    jsonb_build_object('revisao',atual+1,'estado',estado),p_requisicao,requisicao);
++end
++$$;
++revoke all on function ed_privado.cg_autor(uuid,text,boolean),ed_privado.cg_auditar(uuid,uuid,text,jsonb,jsonb,uuid,jsonb),
++  ed_privado.cg_endereco(jsonb),public.ed_cg_contexto(uuid),public.ed_cg_ficha(uuid),
++  public.ed_cg_salvar_ficha(uuid,bigint,jsonb,boolean,uuid) from public,anon,authenticated,service_role;
++grant execute on function public.ed_cg_contexto(uuid),public.ed_cg_ficha(uuid),
++  public.ed_cg_salvar_ficha(uuid,bigint,jsonb,boolean,uuid) to authenticated;
++
++-- A mesma prévia CA, com os dados que dependem de moderação.
++alter function public.ed_ca_ler_preview(text) rename to ed_ca_ler_preview_base;
++alter function public.ed_ca_ler_preview_base(text) set schema ed_privado;
++revoke all on function ed_privado.ed_ca_ler_preview_base(text) from public,anon,authenticated,service_role;
++create function public.ed_ca_ler_preview(p_token text)
++returns jsonb language plpgsql security definer set search_path='' as $$
++declare previa jsonb:=ed_privado.ed_ca_ler_preview_base(p_token); campos jsonb;
++begin
++  select jsonb_build_object('bairro',f.bairro,'descricao',f.descricao,
++    'telefone',case when f.exibir_telefone then f.telefone_comercial end,
++    'whatsapp_pos_pedido',f.whatsapp_comercial)
++    into campos from ed_privado.fichas_revisoes f
++    where f.empresa_id=(previa->>'empresa')::uuid and f.revisao=(previa->>'ficha')::bigint;
++  return previa||coalesce(campos,'{}'::jsonb);
++end
++$$;
++revoke all on function public.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_ler_preview(text) to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203110002_ed_cg_agenda.sql b/supabase/migrations/20261203110002_ed_cg_agenda.sql
+new file mode 100644
+index 0000000..b1d0965
+--- /dev/null
++++ b/supabase/migrations/20261203110002_ed_cg_agenda.sql
+@@ -0,0 +1,212 @@
++-- Agenda: autonomia do gestor e reaproveitamento das operações CA por escopo.
++begin;
++create function ed_privado.autor_agenda_ed(p_escopo text,p_empresa uuid)
++returns uuid language sql stable set search_path='' as $$
++  select case p_escopo when 'CA' then ed_privado.ca_autor('ed.agenda.intervir',p_empresa)
++    when 'CG' then ed_privado.cg_autor(p_empresa,'ed_agenda') end
++$$;
++
++create function ed_privado.travar_agenda_ed(p_escopo text,p_empresa uuid,p_revisao bigint)
++returns void language plpgsql set search_path='' as $$
++declare atual bigint;
++begin
++  perform 1 from public.empresas where id=p_empresa for update;
++  perform ed_privado.autor_agenda_ed(p_escopo,p_empresa);
++  select revisao into atual from ed_privado.agendas where empresa_id=p_empresa for update;
++  if not found then raise no_data_found using message='Configure a agenda-base primeiro'; end if;
++  if atual is distinct from p_revisao then raise unique_violation using message='Agenda atualizada'; end if;
++end
++$$;
++
++create function ed_privado.auditar_agenda_ed(p_escopo text,p_autor uuid,p_acao text,p_empresa uuid,
++  p_antes jsonb,p_depois jsonb,p_motivo text,p_requisicao uuid,p_dados jsonb)
++returns jsonb language plpgsql set search_path='' as $$
++begin
++  if p_escopo='CA' then return ed_privado.ca_auditar(p_autor,p_acao,'empresa',p_empresa,
++    p_antes,p_depois,p_motivo,p_requisicao,p_dados); end if;
++  insert into painel_privado.auditoria(autor_id,escopo,empresa_id,acao,entidade,entidade_id,antes,depois,motivo,requisicao_id)
++    values(p_autor,'loja',p_empresa,p_acao,'empresa',p_empresa::text,p_antes,
++      p_depois||jsonb_build_object('impressao',ed_privado.ca_impressao(p_dados)),p_motivo,p_requisicao);
++  return p_depois;
++end
++$$;
++create or replace function ed_privado.ed_salvar_agenda(p_empresa uuid,p_revisao bigint,p_fuso text,
++  p_mensagem text,p_turnos jsonb,p_central boolean,p_requisicao uuid)
++returns bigint language plpgsql security definer set search_path = '' as $$
++declare
++  autor uuid;
++  anterior bigint;
++  resultado bigint;
++  evento painel_privado.auditoria;
++  impressao text;
++begin
++  if p_revisao is null or p_revisao < 0 or p_central is null or p_requisicao is null
++    or jsonb_typeof(p_turnos) is distinct from 'array' then
++    raise exception using errcode='22023',message='Agenda inválida';
++  end if;
++  if jsonb_array_length(p_turnos)>14 then
++    raise exception using errcode='22023',message='Agenda inválida';
++  end if;
++  if p_central then
++    autor := painel_privado.central_autor('ed.agenda.editar');
++  else
++    autor := ed_privado.cg_autor(p_empresa,'ed_agenda');
++  end if;
++  perform 1 from public.empresas where id=p_empresa for update;
++  if not ed_privado.flag_ativa(p_empresa,case when p_central then 'ed_ca' else 'ed_agenda' end)
++    then raise insufficient_privilege; end if;
++  if not p_central then perform ed_privado.cg_autor(p_empresa,'ed_agenda'); end if;
++  impressao := encode(sha256(convert_to(jsonb_build_array(p_revisao,p_fuso,p_mensagem,p_turnos)::text,'UTF8')),'hex');
++  select * into evento from painel_privado.auditoria where acao='ed.agenda.salvar' and requisicao_id=p_requisicao;
++  if found then
++    if evento.autor_id=autor and evento.entidade_id=p_empresa::text
++      and evento.depois->>'impressao'=impressao then return (evento.depois->>'revisao')::bigint; end if;
++    raise exception using errcode='23505',message='Requisição já utilizada';
++  end if;
++  select revisao into anterior from ed_privado.agendas where empresa_id=p_empresa;
++  if coalesce(anterior,0)<>p_revisao then
++    raise exception using errcode='23505',message='Agenda atualizada em outra sessão';
++  end if;
++  insert into ed_privado.agendas(empresa_id,fuso,mensagem_fechamento,autor_id)
++    values(p_empresa,p_fuso,p_mensagem,autor)
++    on conflict(empresa_id) do update set fuso=excluded.fuso,mensagem_fechamento=excluded.mensagem_fechamento,
++      autor_id=excluded.autor_id,revisao=ed_privado.agendas.revisao+1;
++  delete from ed_privado.turnos where empresa_id=p_empresa;
++  insert into ed_privado.turnos
++    select p_empresa,t.dia_iso,t.ordem,t.inicio,t.fim
++    from jsonb_to_recordset(p_turnos) t(dia_iso smallint,ordem smallint,inicio smallint,fim smallint);
++  select revisao into resultado from ed_privado.agendas where empresa_id=p_empresa;
++  insert into painel_privado.auditoria(autor_id,escopo,empresa_id,acao,entidade,entidade_id,antes,depois,requisicao_id)
++    values(autor,case when p_central then 'plataforma' else 'loja' end,
++      case when p_central then null else p_empresa end,'ed.agenda.salvar','empresa',p_empresa::text,
++      jsonb_build_object('revisao',p_revisao),jsonb_build_object('revisao',resultado,'impressao',impressao),p_requisicao);
++  return resultado;
++end
++$$;
++create function ed_privado.ed_gravar_comando(p_escopo text,p_empresa uuid,p_revisao bigint,p_modo text,p_inicio timestamptz,
++  p_fim timestamptz,p_motivo text,p_requisicao uuid)
++returns jsonb language plpgsql set search_path='' as $$
++declare
++  autor uuid := ed_privado.autor_agenda_ed(p_escopo,p_empresa);
++  acao constant text := case when p_escopo='CA' then 'ed.agenda.comando' else 'ed.cg.comando' end;
++  dados jsonb := jsonb_build_array(p_empresa,p_revisao,p_modo,p_inicio,p_fim,btrim(p_motivo));
++  retorno jsonb;
++  anterior ed_privado.comandos_agenda;
++  versao bigint;
++begin
++  if p_modo is null or p_modo not in ('AUTO','ABERTO','FECHADO') or p_motivo is null
++    or length(btrim(p_motivo)) not between 1 and 240 then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  perform ed_privado.travar_agenda_ed(p_escopo,p_empresa,p_revisao);
++  if p_escopo='CG' and p_modo<>'AUTO' and p_inicio is null then p_inicio:=clock_timestamp(); end if;
++  if p_modo <> 'AUTO' and (p_inicio is null or p_fim is null or not isfinite(p_inicio)
++    or not isfinite(p_fim) or p_fim<=p_inicio or p_fim<=clock_timestamp())
++    then raise invalid_parameter_value using message='Vigência inválida'; end if;
++  select * into anterior from ed_privado.comandos_agenda where empresa_id=p_empresa and escopo=p_escopo;
++  if p_modo='AUTO' then
++    delete from ed_privado.comandos_agenda where empresa_id=p_empresa and escopo=p_escopo;
++  else
++    insert into ed_privado.comandos_agenda values(p_empresa,p_escopo,p_modo,tstzrange(p_inicio,p_fim,'[)'),autor,btrim(p_motivo))
++      on conflict(empresa_id,escopo) do update set modo=excluded.modo,vigencia=excluded.vigencia,
++        autor_id=excluded.autor_id,motivo=excluded.motivo;
++  end if;
++  select revisao into versao from ed_privado.agendas where empresa_id=p_empresa;
++  return ed_privado.auditar_agenda_ed(p_escopo,autor,acao,p_empresa,
++    jsonb_build_object('modo',coalesce(anterior.modo,'AUTO'),'inicio',lower(anterior.vigencia),'fim',upper(anterior.vigencia)),
++    jsonb_build_object('modo',p_modo,'inicio',p_inicio,'fim',p_fim,'revisao',versao),btrim(p_motivo),p_requisicao,dados);
++end
++$$;
++
++create function ed_privado.ed_gravar_excecao(p_escopo text,p_empresa uuid,p_revisao bigint,p_dia date,p_tipo text,p_turnos jsonb,
++  p_motivo text,p_requisicao uuid)
++returns jsonb language plpgsql set search_path='' as $$
++declare
++  autor uuid := ed_privado.autor_agenda_ed(p_escopo,p_empresa);
++  acao constant text := case when p_escopo='CA' then 'ed.agenda.excecao' else 'ed.cg.excecao' end;
++  dados jsonb := jsonb_build_array(p_empresa,p_revisao,p_dia,p_tipo,p_turnos,btrim(p_motivo));
++  retorno jsonb;
++  anterior ed_privado.excecoes_agenda;
++  janelas int4range[];
++  versao bigint;
++begin
++  if p_dia is null or not isfinite(p_dia) or p_tipo is null
++    or p_tipo not in ('fechada','turnos_especiais','remover') or p_motivo is null
++    or length(btrim(p_motivo)) not between 1 and 240 or jsonb_typeof(p_turnos) is distinct from 'array'
++    then raise invalid_parameter_value; end if;
++  if jsonb_array_length(p_turnos)>2 or exists (
++    select 1 from jsonb_to_recordset(p_turnos) t(inicio integer,fim integer)
++    where t.inicio is null or t.fim is null or t.inicio not between 0 and 1439
++      or t.fim<=t.inicio or t.fim>t.inicio+1440
++  ) then raise invalid_parameter_value; end if;
++  retorno := ed_privado.ca_replay(autor,acao,p_requisicao,dados);
++  if retorno is not null then return retorno; end if;
++  perform ed_privado.travar_agenda_ed(p_escopo,p_empresa,p_revisao);
++  select * into anterior from ed_privado.excecoes_agenda where empresa_id=p_empresa and data_local=p_dia;
++  if p_tipo='remover' then
++    delete from ed_privado.excecoes_agenda where empresa_id=p_empresa and data_local=p_dia;
++  else
++    select coalesce(array_agg(int4range(t.inicio,t.fim,'[)') order by t.inicio),'{}') into janelas
++      from jsonb_to_recordset(p_turnos) t(inicio int,fim int);
++    insert into ed_privado.excecoes_agenda(empresa_id,data_local,tipo,turnos,autor_id,motivo)
++      values(p_empresa,p_dia,p_tipo,janelas,autor,btrim(p_motivo))
++      on conflict(empresa_id,data_local) do update set tipo=excluded.tipo,turnos=excluded.turnos,
++        autor_id=excluded.autor_id,motivo=excluded.motivo;
++  end if;
++  select revisao into versao from ed_privado.agendas where empresa_id=p_empresa;
++  return ed_privado.auditar_agenda_ed(p_escopo,autor,acao,p_empresa,jsonb_build_object('dia',p_dia,'tipo',anterior.tipo,'turnos',anterior.turnos),
++    jsonb_build_object('dia',p_dia,'tipo',p_tipo,'turnos',p_turnos,'revisao',versao),btrim(p_motivo),p_requisicao,dados);
++end
++$$;
++create or replace function public.ed_ca_comando(p_empresa uuid,p_revisao bigint,p_modo text,p_inicio timestamptz,p_fim timestamptz,p_motivo text,p_requisicao uuid)
++returns jsonb language sql security definer set search_path='' as $$
++  select ed_privado.ed_gravar_comando('CA',p_empresa,p_revisao,p_modo,p_inicio,p_fim,p_motivo,p_requisicao)
++$$;
++
++create or replace function public.ed_ca_excecao(p_empresa uuid,p_revisao bigint,p_dia date,p_tipo text,p_turnos jsonb,p_motivo text,p_requisicao uuid)
++returns jsonb language sql security definer set search_path='' as $$
++  select ed_privado.ed_gravar_excecao('CA',p_empresa,p_revisao,p_dia,p_tipo,p_turnos,p_motivo,p_requisicao)
++$$;
++
++create function public.ed_cg_comando(p_empresa uuid,p_revisao bigint,p_modo text,p_inicio timestamptz,p_fim timestamptz,p_motivo text,p_requisicao uuid)
++returns jsonb language sql security definer set search_path='' as $$
++  select ed_privado.ed_gravar_comando('CG',p_empresa,p_revisao,p_modo,p_inicio,p_fim,p_motivo,p_requisicao)
++$$;
++
++create function public.ed_cg_excecao(p_empresa uuid,p_revisao bigint,p_dia date,p_tipo text,p_turnos jsonb,p_motivo text,p_requisicao uuid)
++returns jsonb language sql security definer set search_path='' as $$
++  select ed_privado.ed_gravar_excecao('CG',p_empresa,p_revisao,p_dia,p_tipo,p_turnos,p_motivo,p_requisicao)
++$$;
++
++create function public.ed_cg_agenda(p_empresa uuid)
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare saida jsonb;
++begin
++  perform ed_privado.cg_autor(p_empresa,'ed_agenda',false);
++  select jsonb_build_object('revisao',coalesce(a.revisao,0),'fuso',a.fuso,'mensagem',a.mensagem_fechamento,
++    'efetivo',ed_privado.agenda_efetiva(p_empresa,statement_timestamp()),
++    'turnos',coalesce((select jsonb_agg(to_jsonb(t)-'empresa_id' order by dia_iso,ordem)
++      from ed_privado.turnos t where t.empresa_id=e.id),'[]'::jsonb),
++    'comandos',coalesce((select jsonb_object_agg(escopo,jsonb_build_object('modo',modo,
++        'inicio',lower(vigencia),'fim',upper(vigencia),'vigente',vigencia @> statement_timestamp()))
++      from ed_privado.comandos_agenda where empresa_id=e.id),'{}'::jsonb),
++    'excecoes',coalesce((select jsonb_agg(x.dados order by x.dia) from (
++      select d.data_local dia,jsonb_build_object('dia',d.data_local,'tipo',d.tipo,'motivo',d.motivo,
++        'turnos',(select coalesce(jsonb_agg(jsonb_build_object('inicio',lower(t),'fim',upper(t)) order by lower(t)),'[]'::jsonb)
++          from unnest(d.turnos) t)) dados from ed_privado.excecoes_agenda d where d.empresa_id=e.id
++          and d.data_local >= (statement_timestamp() at time zone coalesce(a.fuso,'UTC'))::date-1
++          order by d.data_local limit 60) x),'[]'::jsonb)) into saida
++    from public.empresas e left join ed_privado.agendas a on a.empresa_id=e.id where e.id=p_empresa;
++  return saida;
++end
++$$;
++
++revoke all on function ed_privado.autor_agenda_ed(text,uuid),ed_privado.travar_agenda_ed(text,uuid,bigint),
++  ed_privado.auditar_agenda_ed(text,uuid,text,uuid,jsonb,jsonb,text,uuid,jsonb),
++  ed_privado.ed_gravar_comando(text,uuid,bigint,text,timestamptz,timestamptz,text,uuid),
++  ed_privado.ed_gravar_excecao(text,uuid,bigint,date,text,jsonb,text,uuid),
++  public.ed_cg_agenda(uuid),public.ed_cg_comando(uuid,bigint,text,timestamptz,timestamptz,text,uuid),
++  public.ed_cg_excecao(uuid,bigint,date,text,jsonb,text,uuid) from public,anon,authenticated,service_role;
++grant execute on function public.ed_cg_agenda(uuid),public.ed_cg_comando(uuid,bigint,text,timestamptz,timestamptz,text,uuid),
++  public.ed_cg_excecao(uuid,bigint,date,text,jsonb,text,uuid) to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203110003_ed_cg_midias.sql b/supabase/migrations/20261203110003_ed_cg_midias.sql
+new file mode 100644
+index 0000000..e8b2c9d
+--- /dev/null
++++ b/supabase/migrations/20261203110003_ed_cg_midias.sql
+@@ -0,0 +1,53 @@
++-- Objetos privados e imutáveis para as mídias validadas da Estação Delivery.
++begin;
++insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
++  values('ed-rascunhos','ed-rascunhos',false,409600,array['image/webp']);
++
++create policy ed_arquivos_so_servidor on storage.objects as restrictive
++  for all to anon,authenticated using(bucket_id <> 'ed-rascunhos')
++  with check(bucket_id <> 'ed-rascunhos');
++
++create function public.ed_cg_midia_acesso(p_empresa uuid,p_chave text default null)
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare
++  autor uuid := ed_privado.cg_autor(p_empresa,'ed_cg',p_chave is null);
++  objeto text;
++begin
++  if p_chave is not null then
++    select objeto_privado into objeto from ed_privado.midias where empresa_id=p_empresa and chave=p_chave;
++    if not found then raise no_data_found; end if;
++  elsif not exists(select 1 from ed_privado.estabelecimentos where empresa_id=p_empresa) then
++    raise invalid_parameter_value using message='Vínculo com cidade necessário';
++  elsif (select count(*) from ed_privado.midias where empresa_id=p_empresa and verificada_em>=statement_timestamp()-interval '24h')>=30 then
++    raise sqlstate 'P0429' using message='Limite diário de mídias';
++  end if;
++  return jsonb_build_object('ator',autor,'objeto',objeto);
++end
++$$;
++
++create function public.ed_servico_registrar_midia(p_empresa uuid,p_autor uuid,p_chave text)
++returns text language plpgsql security definer set search_path='' as $$
++declare objeto text := p_empresa::text||'/'||p_chave||'.webp';
++begin
++  perform 1 from public.empresas where id=p_empresa for update;
++  if not ed_privado.flag_ativa(p_empresa,'ed_cg') or not public.licenca_operacao_permitida(p_empresa)
++    or not exists(select 1 from ed_privado.estabelecimentos where empresa_id=p_empresa)
++    or not exists(select 1 from public.membros where empresa_id=p_empresa and usuario_id=p_autor and papel='gestor')
++    then raise insufficient_privilege; end if;
++  if p_chave is null or p_chave collate "C" !~ '^[0-9a-f]{32}$'
++    or not exists(select 1 from storage.objects where bucket_id='ed-rascunhos' and name=objeto)
++    then raise invalid_parameter_value; end if;
++  if exists(select 1 from ed_privado.midias where empresa_id=p_empresa and chave=p_chave) then return p_chave; end if;
++  if (select count(*) from ed_privado.midias where empresa_id=p_empresa and verificada_em>=clock_timestamp()-interval '24h')>=30 then
++    raise sqlstate 'P0429' using message='Limite diário de mídias';
++  end if;
++  insert into ed_privado.midias(empresa_id,chave,objeto_privado,mime,verificada_em)
++    values(p_empresa,p_chave,objeto,'image/webp',clock_timestamp());
++  return p_chave;
++end
++$$;
++revoke all on function public.ed_cg_midia_acesso(uuid,text),public.ed_servico_registrar_midia(uuid,uuid,text)
++  from public,anon,authenticated,service_role;
++grant execute on function public.ed_cg_midia_acesso(uuid,text) to authenticated;
++grant execute on function public.ed_servico_registrar_midia(uuid,uuid,text) to service_role;
++commit;
+diff --git a/supabase/migrations/20261203110004_ed_retirada_checkout.sql b/supabase/migrations/20261203110004_ed_retirada_checkout.sql
+new file mode 100644
+index 0000000..b9d0dfa
+--- /dev/null
++++ b/supabase/migrations/20261203110004_ed_retirada_checkout.sql
+@@ -0,0 +1,79 @@
++-- Retirada explícita, endereço limitado ao checkout e guarda para o checkout remoto piloto.
++begin;
++
++create table ed_privado.retiradas_pedido (
++  pedido_id uuid primary key,
++  empresa_id uuid not null,
++  endereco text not null,
++  foreign key(pedido_id,empresa_id) references public.pedidos_online(id,empresa_id) on delete cascade
++);
++alter table ed_privado.retiradas_pedido enable row level security;
++revoke all on ed_privado.retiradas_pedido from public,anon,authenticated,service_role;
++
++alter function public.ver_cardapio(text) set schema ed_privado;
++revoke all on function ed_privado.ver_cardapio(text) from public,anon,authenticated,service_role;
++create function public.ver_cardapio(p_slug text)
++returns jsonb language sql stable security definer set search_path='' as $$
++  select ed_privado.ver_cardapio(p_slug) ||
++    case when ed_privado.flag_ativa(e.id,'ed_cg') then jsonb_build_object('ed_checkout',
++      jsonb_build_object('entrega',e.oferece_entrega,'retirada',
++        coalesce(r.retirada_habilitada and r.validado_em is not null,false)))
++      else '{}'::jsonb end
++  from public.empresas e left join ed_privado.retirada r on r.empresa_id=e.id where e.cardapio_slug=p_slug
++$$;
++
++create function public.ed_checkout_retirada(p_slug text,p_pedido uuid default null)
++returns text language sql stable security definer set search_path='' as $$
++  select case when p_pedido is not null then rp.endereco
++    when ed_privado.flag_ativa(e.id,'ed_cg') and r.retirada_habilitada and r.validado_em is not null
++      and st.efetivo not in ('bloqueada_total','bloqueada_parcial')
++      and (not ed_privado.flag_ativa(e.id,'ed_agenda')
++        or ed_privado.agenda_efetiva(e.id,statement_timestamp())='aberta') then r.endereco_validado end
++  from public.empresas e left join ed_privado.retirada r on r.empresa_id=e.id
++    left join ed_privado.retiradas_pedido rp on rp.empresa_id=e.id and rp.pedido_id=p_pedido
++    cross join lateral painel_privado.situacao_empresa(e.id) st
++  where e.cardapio_slug=p_slug
++$$;
++
++create function public.ed_enviar_retirada(p_slug text,p_id uuid,p_cliente text,p_itens jsonb)
++returns uuid language plpgsql security definer set search_path='' as $$
++declare empresa uuid; endereco text; existente boolean;
++begin
++  if p_id is null then raise invalid_parameter_value; end if;
++  select e.id into empresa from public.empresas e where e.cardapio_slug=p_slug for share;
++  if not found then raise no_data_found; end if;
++  perform pg_advisory_xact_lock(hashtextextended(p_id::text,841607));
++  select exists(select 1 from public.pedidos_online p where p.id=p_id) into existente;
++  if existente then
++    if not exists(select 1 from ed_privado.retiradas_pedido p where p.pedido_id=p_id and p.empresa_id=empresa)
++      then raise unique_violation; end if;
++    return public.enviar_pedido(p_slug,p_id,p_cliente,null,p_itens);
++  end if;
++  endereco := public.ed_checkout_retirada(p_slug,null);
++  if endereco is null then raise insufficient_privilege using message='Retirada indisponível'; end if;
++  perform public.enviar_pedido(p_slug,p_id,p_cliente,null,p_itens);
++  insert into ed_privado.retiradas_pedido values(p_id,empresa,endereco);
++  return p_id;
++end
++$$;
++
++-- O registro de entrega é gravado pela RPC existente depois do INSERT
++-- inicial. Validar ao fechar a transação preserva os dois passos.
++create function ed_privado.exigir_modalidade_checkout()
++returns trigger language plpgsql security definer set search_path='' as $$
++begin
++  if not ed_privado.flag_ativa(new.empresa_id,'ed_cg') then return new; end if;
++  if exists(select 1 from ed_privado.retiradas_pedido r where r.pedido_id=new.id and r.empresa_id=new.empresa_id)
++    or exists(select 1 from public.entregas_pedido d where d.pedido_id=new.id) then return new; end if;
++  raise check_violation using message='Escolha uma modalidade de recebimento disponível';
++end
++$$;
++create constraint trigger ed_modalidade_checkout_piloto
++  after insert on public.pedidos_online deferrable initially deferred
++  for each row when (new.mesa is null) execute function ed_privado.exigir_modalidade_checkout();
++
++revoke all on function ed_privado.exigir_modalidade_checkout(),public.ed_checkout_retirada(text,uuid),
++  public.ed_enviar_retirada(text,uuid,text,jsonb),public.ver_cardapio(text) from public,anon,authenticated,service_role;
++grant execute on function public.ver_cardapio(text),public.ed_checkout_retirada(text,uuid),
++  public.ed_enviar_retirada(text,uuid,text,jsonb) to anon,authenticated,service_role;
++commit;
+diff --git a/tests/estacao-delivery-cg-ambiente.mjs b/tests/estacao-delivery-cg-ambiente.mjs
+new file mode 100644
+index 0000000..a49d693
+--- /dev/null
++++ b/tests/estacao-delivery-cg-ambiente.mjs
+@@ -0,0 +1,113 @@
++import { createServer } from "node:http";
++import { readFile } from "node:fs/promises";
++import { resolve, extname, sep } from "node:path";
++import { fileURLToPath } from "node:url";
++import foto from "../api/foto-cardapio.mjs";
++import central from "../central/api/central/estacao-delivery.mjs";
++import { id } from "./estacao-delivery-ca-ambiente.mjs";
++
++const root = fileURLToPath(new URL("../", import.meta.url)).replace(/[\\/]$/, "");
++const tokens = { dono: id(1), gestor: id(3), servico: null, anon: null };
++const tipos = { ".mjs": "text/javascript", ".js": "text/javascript", ".html": "text/html", ".css": "text/css" };
++const resposta = (dados, status = 200) => Response.json(dados, { status });
++
++export async function servirCg(db) {
++  let fila = Promise.resolve();
++  const objetos = new Map();
++  const fase = { empresa: id(11), outro: id(12), produto: id(41), mesa: id(43) };
++  const real = globalThis.fetch;
++  function rpc(nome, dados, token = "gestor") {
++    if (!Object.hasOwn(tokens, token) || !/^[a-z_]+$/.test(nome) || Object.keys(dados).some(k => !/^p_[a-z_]+$/.test(k)))
++      return Promise.resolve(resposta({}, 403));
++    const pares = Object.entries(dados);
++    const args = pares.map(([k], i) => k + "=>$" + (i + 1)).join(",");
++    const chamada = "public." + nome + "(" + args + ")";
++    const papel = token === "anon" ? "anon" : token === "servico" ? "service_role" : "authenticated";
++    const valores = pares.map(([, v]) => v !== null && typeof v === "object" ? JSON.stringify(v) : v);
++    const op = fila.then(async () => {
++      await db.exec("begin; set local role " + papel);
++      try {
++        await db.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: tokens[token], aal: "aal2" })]);
++        const { rows } = await db.query("select " + chamada + " valor", valores);
++        await db.exec("commit");
++        return resposta(rows[0]?.valor ?? null);
++      } catch (e) {
++        await db.exec("rollback");
++        return resposta({ code: e.code, message: e.message }, ({ 42501: 403, 23505: 409, P0002: 404 })[e.code] ?? 400);
++      }
++    });
++    fila = op.catch(() => {});
++    return op;
++  }
++  globalThis.fetch = async (input, cfg) => {
++    const url = new URL(input);
++    if (url.hostname === "127.0.0.1") return real(input, cfg);
++    if (url.hostname === "servicodados.ibge.gov.br") {
++      if (url.pathname.endsWith("/estados/52")) return resposta({ id: 52, sigla: "GO" });
++      if (url.pathname.endsWith("/municipios/5222005")) return resposta({ id: 5222005, nome: "Cidade Fictícia" });
++      return resposta({}, 404);
++    }
++    if (url.hostname !== "ed-teste.invalid") throw new Error("Rede fora da fixture");
++    const token = new Headers(cfg?.headers).get("authorization")?.slice(7);
++    if (url.pathname.startsWith("/rest/v1/rpc/")) return rpc(url.pathname.split("/").at(-1), JSON.parse(cfg.body ?? "{}"), token);
++    if (token !== "servico") return resposta({}, 403);
++    const path = url.pathname.replace(/^\/storage\/v1\/object\/(authenticated\/)?ed-rascunhos\//, "");
++    if (cfg?.method === "POST") {
++      if (objetos.has(path)) return resposta({}, 409);
++      objetos.set(path, cfg.body);
++      await db.query("insert into storage.objects values('ed-rascunhos',$1)", [path]);
++      return resposta({}, 200);
++    }
++    return objetos.has(path) ? new Response(objetos.get(path)) : resposta({}, 404);
++  };
++  process.env.SUPABASE_URL = "https://ed-teste.invalid";
++  process.env.SUPABASE_ANON_KEY = "anon-do-ensaio";
++  process.env.SUPABASE_SERVICE_ROLE_KEY = "servico";
++
++  async function atender(req, res) {
++    const url = new URL(req.url, "http://127.0.0.1");
++    const enviar = (code, value) => {
++      res.statusCode = code;
++      res.setHeader("Content-Type", "application/json");
++      res.end(JSON.stringify(value));
++    };
++    const token = req.headers.authorization?.slice(7) ?? "anon";
++    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/fixture/")) {
++      const partes = [];
++      for await (const b of req) partes.push(b);
++      const body = partes.length ? JSON.parse(Buffer.concat(partes).toString()) : undefined;
++      if (url.pathname.startsWith("/fixture/rest/v1/rpc/")) {
++        const nome = url.pathname.split("/").at(-1);
++        const r = await rpc(nome, body ?? {}, token);
++        return enviar(r.status, await r.json());
++      }
++      if (url.pathname === "/fixture/rest/v1/membros") return enviar(200, [{ empresas: { id: fase.empresa, nome: "Loja Fictícia A" } }]);
++      if (url.pathname.startsWith("/fixture/auth/")) return enviar(200, {
++        access_token: "gestor", expires_in: 3600, user: { id: tokens.gestor }
++      });
++      if (url.pathname === "/api/foto-cardapio" || url.pathname === "/api/central/estacao-delivery") {
++        const executar = url.pathname.endsWith("foto-cardapio") ? foto : central;
++        return executar({ method: req.method, body, headers: req.headers, query: Object.fromEntries(url.searchParams) }, {
++          setHeader: (n, v) => res.setHeader(n, v),
++          status: code => ({ json: d => enviar(code, d), end: () => { res.statusCode = code; res.end(); } })
++        });
++      }
++      return enviar(404, {});
++    }
++    const caminho = resolve(root, "." + url.pathname);
++    if (!caminho.startsWith(root + sep) || !Object.hasOwn(tipos, extname(caminho))) return enviar(404, {});
++    const arquivo = await readFile(caminho).catch(() => null);
++    if (!arquivo) return enviar(404, {});
++    res.writeHead(200, { "Content-Type": tipos[extname(caminho)], "Cache-Control": "no-store" });
++    res.end(arquivo);
++  }
++  const server = createServer((q, r) => atender(q, r).catch(e => {
++    console.error(e.message);
++    if (!r.headersSent) r.writeHead(500);
++    r.end();
++  }));
++  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
++  return { ...fase, objetos, rpc, url: "http://127.0.0.1:" + server.address().port,
++    async fechar() { server.closeAllConnections(); await new Promise(ok => server.close(ok)); globalThis.fetch = real; }
++  };
++}
+diff --git a/tests/estacao-delivery-cg-browser.mjs b/tests/estacao-delivery-cg-browser.mjs
+new file mode 100644
+index 0000000..c4cbfae
+--- /dev/null
++++ b/tests/estacao-delivery-cg-browser.mjs
+@@ -0,0 +1,116 @@
++import assert from "node:assert/strict";
++import { createRequire } from "node:module";
++import { mkdir } from "node:fs/promises";
++import { existsSync } from "node:fs";
++import { join } from "node:path";
++import sharp from "sharp";
++import { projeto, ferramentas } from "./estacao-delivery-ca-ambiente.mjs";
++
++const require = createRequire(import.meta.url);
++const saida = join(projeto, "_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE3-CG");
++const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
++
++async function pagina(browser, h, width) {
++  const page = await browser.newPage({ viewport: { width, height: 890 }, serviceWorkers: "block" });
++  await page.route("**/*", async rota => {
++    const url = new URL(rota.request().url());
++    if (url.hostname.endsWith(".supabase.co")) {
++      const req = rota.request();
++      const headers = {};
++      for (const header of ["authorization", "content-type"]) {
++        const valor = req.headers()[header];
++        if (valor) headers[header] = valor;
++      }
++      const r = await fetch(h.url + "/fixture" + url.pathname + url.search, {
++        method: req.method(), headers, body: req.postData() ?? undefined
++      });
++      const corpo = await r.text();
++      if (page.isClosed()) return;
++      return rota.fulfill({ status: r.status, contentType: "application/json", body: corpo }).catch(erro => {
++        if (!page.isClosed()) throw erro;
++      });
++    }
++    if (url.origin !== h.url) return rota.abort();
++    if (url.pathname === "/api/painel-preferencias") return rota.fulfill({ json: {
++      slug: "loja-ed-a", nome: "Loja Fictícia A", cardapio_cor: "#175d2d", cardapio_fundo: "#f4f6f2"
++    } });
++    if (url.pathname === "/api/painel-catalogo") return rota.fulfill({ json: { produtos: [] } });
++    if (url.pathname.startsWith("/api/") && url.pathname !== "/api/foto-cardapio")
++      return rota.fulfill({ json: {} });
++    return rota.continue();
++  });
++  return page;
++}
++
++async function abrir(browser, h, width) {
++  const page = await pagina(browser, h, width);
++  await page.goto(h.url + "/admin-loja.html?empresa_id=" + h.empresa);
++  await page.locator("#login [name=email]").fill("gestor@example.invalid");
++  await page.locator("#login [name=senha]").fill("senha-ficticia");
++  await page.locator("#login button").click();
++  if (width <= 850) await page.locator("#menu-painel").click();
++  await page.locator("#aba-preferencias").click({ timeout: 8000 });
++  return page;
++}
++
++async function conferirRetirada(browser, h) {
++  const page = await pagina(browser, h, 360);
++  const consultas = [];
++  page.on("request", r => {
++    if (r.url().includes("/rpc/ed_checkout_retirada")) consultas.push("endereco");
++  });
++  await page.goto(h.url + "/cardapio.html?loja=loja-ed-a");
++  await page.locator('[aria-label^="Adicionar "]').first().click();
++  assert.equal(consultas.length, 0);
++  await page.locator("#ver-pedido").click();
++  await page.getByRole("button", { name: "Retirar no local", exact: true }).click();
++  const texto = "Endereço de retirada · Rua de Retirada Fictícia 90";
++  await page.getByText(texto, { exact: true }).waitFor();
++  assert.ok(await page.locator("#total").isVisible());
++  await page.locator('.ed-checkout-retirada input[name="cliente"]').fill("Comprador do ensaio");
++  await page.getByRole("button", { name: "Confirmar retirada" }).click();
++  await page.locator("#endereco-retirada-confirmado").waitFor();
++  assert.ok(new URL(page.url()).searchParams.get("pedido"));
++  await page.reload();
++  await page.locator("#endereco-retirada-confirmado").waitFor();
++  assert.ok(consultas.length >= 3);
++  await page.screenshot({ path: join(saida, "RETIRADA-360.png"), fullPage: true });
++  await page.waitForLoadState("networkidle");
++  await page.close();
++}
++
++export async function conferirCg(h, estado) {
++  if (process.env.ED_SO_SQL === "1") return;
++  const { chromium } = require(process.env.PAINEL_PLAYWRIGHT_MODULE ?? join(ferramentas, "catalogo-browser/node_modules/playwright-core"));
++  const browser = await chromium.launch({ executablePath: existsSync(chrome) ? chrome : undefined, headless: true });
++  try {
++    if (estado === "desligada") {
++      const page = await abrir(browser, h, 1280);
++      assert.equal(await page.locator("#area-preferencias").isVisible(), true);
++      assert.equal(await page.locator("#ed-cg").count(), 0);
++      await page.waitForLoadState("networkidle");
++      return;
++    }
++    await mkdir(saida, { recursive: true });
++    for (const largura of [360, 1280]) {
++      const page = await abrir(browser, h, largura);
++      await page.getByText("Motivo da reprovação · Foto sem contraste", { exact: true }).waitFor();
++      const ed = page.locator("#ed-cg");
++      assert.ok(await ed.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
++      await ed.screenshot({ path: join(saida, "CG-" + largura + ".png") });
++      if (largura === 1280) {
++        const png = await sharp({ create: { width: 36, height: 28, channels: 3, background: "#5c7b68" } }).png().toBuffer();
++        await ed.locator('input[name=foto]').setInputFiles({ name: "exemplo.png", mimeType: "image/png", buffer: png });
++        await ed.getByText("Imagem validada. Salve a ficha para vinculá-la à revisão.").waitFor();
++        await ed.getByRole("button", { name: "Salvar rascunho" }).click();
++        await ed.getByText("Rascunho salvo.", { exact: true }).waitFor();
++      }
++      await page.waitForLoadState("networkidle");
++      await page.close();
++    }
++    await conferirRetirada(browser, h);
++    console.log("PASS Chrome 360 e 1280 na própria Gestão Comercial, formulário, agenda e upload pela interface");
++  } finally {
++    await browser.close();
++  }
++}
+diff --git a/tests/estacao-delivery-cg.mjs b/tests/estacao-delivery-cg.mjs
+new file mode 100644
+index 0000000..0f083c3
+--- /dev/null
++++ b/tests/estacao-delivery-cg.mjs
+@@ -0,0 +1,141 @@
++import assert from "node:assert/strict";
++import { randomUUID } from "node:crypto";
++import { test } from "node:test";
++import sharp from "sharp";
++import { iniciarBanco } from "./estacao-delivery-ca-ambiente.mjs";
++import { servirCg } from "./estacao-delivery-cg-ambiente.mjs";
++import { conferirCg } from "./estacao-delivery-cg-browser.mjs";
++
++test("Estação Delivery na Gestão Comercial com banco descartável", async t => {
++  const db = await iniciarBanco();
++  const h = await servirCg(db);
++  t.after(async () => { await h.fechar(); await db.close(); });
++  const { empresa, outro, produto, mesa } = h;
++  const slug = "loja-ed-a";
++  const base = { p_empresa: empresa };
++  const publico = { p_slug: slug };
++  const itens = [{ produto_id: produto, quantidade: 1 }];
++  async function ler(nome, dados, status = 200, token) {
++    const r = await h.rpc(nome, dados, token);
++    const corpo = await r.json();
++    assert.equal(r.status, status, nome + " | " + (corpo?.message ?? ""));
++    return corpo;
++  }
++  const mutar = (nome, dados, status) => ler(nome, { ...base, ...dados, p_requisicao: randomUUID() }, status);
++  async function ca(acao, dados, status = 200) {
++    const r = await fetch(h.url + "/api/central/estacao-delivery", {
++      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer dono" },
++      body: JSON.stringify({ acao, dados: { ...dados, requisicao: randomUUID() } })
++    });
++    const b = await r.json();
++    assert.equal(r.status, status, acao + " | " + (b?.erro ?? ""));
++    return b;
++  }
++  async function midia(dados, status = 200) {
++    const r = await fetch(h.url + "/api/foto-cardapio?ed_midia=1", {
++      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer gestor" },
++      body: JSON.stringify({ empresa, ...dados })
++    });
++    const b = await r.json();
++    assert.equal(r.status, status, b.erro);
++    assert.match(r.headers.get("cache-control"), /no-store/);
++    return b;
++  }
++  await db.exec(`insert into ed_privado.ca_controle(ed_ca) values(true);
++    insert into public.produtos(id,empresa_id,codigo,nome,preco_centavos,ativo,visivel_cardapio)
++      values('${produto}','${empresa}','CG01','Produto Fictício',1000,true,true);
++    insert into public.mesas_cardapio(token,empresa_id,numero) values('${mesa}','${empresa}',2);`);
++  assert.deepEqual(await ler("ed_cg_contexto", base), { ficha: false, agenda: false });
++  const legado = (await db.query("select ed_privado.ver_cardapio($1) menu", [slug])).rows[0].menu;
++  assert.deepEqual(await ler("ver_cardapio", publico, 200, "anon"), legado);
++  const pedido = () => ({ ...publico, p_id: randomUUID(), p_cliente: "Comprador Fictício", p_itens: itens });
++  await ler("enviar_pedido", { ...pedido(), p_mesa: null }, 200, "anon");
++  await conferirCg(h, "desligada");
++  console.log("PASS flags desligadas preservam o JSON do cardápio, pedido legado e interface GC");
++
++  const cidade = await ca("criarCidade", { ibge: 5222005, alias: "teste-cg", nome: "Cidade Fictícia",
++    uf: "GO", nome_ibge: "Cidade Fictícia" });
++  await ca("editarCidade", { cidade: cidade.id, revisao: cidade.revisao ?? 1, nome: "Cidade Fictícia", estado: "habilitada" });
++  await ca("vincular", { empresa, origem: null, cidade: cidade.id, setor: null, slug, revisao: 0 });
++  await db.query("update ed_privado.rollout set ed_cg=true, ed_agenda=true where cidade_id=$1", [cidade.id]);
++  assert.equal((await ler("ed_cg_contexto", base)).vinculada, true);
++  await ler("ed_cg_contexto", { p_empresa: outro }, 403);
++  await ler("ed_cg_ficha", { p_empresa: outro }, 403);
++  await ler("ed_cg_agenda", { p_empresa: outro }, 403);
++  const imagem = await sharp({ create: { width: 40, height: 32, channels: 3, background: "#a8c7af" } })
++    .jpeg().withMetadata({ orientation: 1 }).toBuffer();
++  await midia({ imagem: Buffer.from("<svg/>").toString("base64") }, 400);
++  await midia({ imagem: Buffer.from([255, 216, 255, 1]).toString("base64") }, 400);
++  const logo = await midia({ imagem: imagem.toString("base64") });
++  assert.equal(h.objetos.size, 1);
++  const meta = await sharp(Buffer.from(logo.imagem, "base64")).metadata();
++  assert.equal(meta.format, "webp");
++  assert.equal(meta.exif, undefined);
++  assert.equal((await midia({ chave: logo.chave })).imagem, logo.imagem);
++  await midia({ empresa: outro, chave: logo.chave }, 403);
++  await ler("ed_servico_registrar_midia", { ...base, p_autor: null, p_chave: logo.chave }, 403);
++  console.log("PASS recodificação WebP, EXIF removido, leitura privada e recusa de SVG, arquivo inválido e troca de empresa");
++
++  const ficha = { nome: "Padaria Fictícia", segmento: "padaria", logo: logo.chave, bairro: "Bairro do Ensaio",
++    descricao: "Uma ficha de homologação.", telefone: "+556200000000", exibir_telefone: true,
++    endereco: { logradouro: "Rua Comercial Privada", numero: "12", bairro: "Centro", cidade: "Cidade", uf: "GO", cep: "00000000" } };
++  const rascunho = await mutar("ed_cg_salvar_ficha", { p_base: 0, p_dados: ficha, p_enviar: false });
++  assert.equal(rascunho.estado, "rascunho");
++  await mutar("ed_cg_salvar_ficha", { p_base: 0, p_dados: ficha, p_enviar: true }, 409);
++  const req = { ...base, p_base: 1, p_dados: ficha, p_enviar: true, p_requisicao: randomUUID() };
++  assert.deepEqual(await ler("ed_cg_salvar_ficha", req), await ler("ed_cg_salvar_ficha", req));
++  const token = await ca("emitirPrevia", { empresa, ficha: 2 });
++  assert.equal((await ca("previa", { token })).nome, ficha.nome);
++  assert.equal((await ca("midiaPrevia", { token, tipo: "logo" })).imagem, logo.imagem);
++  await ca("aprovar", { empresa, ficha: 2, publicacao: 0 });
++  await ca("midiaPrevia", { token, tipo: "logo" }, 404);
++  assert.equal((await ler("ed_cg_ficha", base)).publicacao, "publicada");
++  await mutar("ed_cg_salvar_ficha", { p_base: 2, p_dados: { ...ficha, nome: "Revisão Fictícia" }, p_enviar: true });
++  await ca("reprovar", { empresa, ficha: 3, publicacao: 1, motivo: "Foto sem contraste" });
++  const reprovada = await ler("ed_cg_ficha", base);
++  assert.equal(reprovada.motivo, "Foto sem contraste");
++  assert.equal(reprovada.publicada, 2);
++  console.log("PASS ficha, rascunho, CAS, envio idempotente, prévia CA, aprovação, nova revisão e reprovação com motivo");
++
++  const avaliar = async instante => (await db.query("select ed_privado.agenda_efetiva($1,$2) estado", [empresa, instante])).rows[0].estado;
++  assert.equal(await avaliar("2026-12-01T02:00:00Z"), "indisponivel");
++  const bloqueio = await ler("enviar_pedido", { ...pedido(), p_mesa: mesa }, 400, "anon");
++  assert.equal(bloqueio.message, "indisponivel");
++  const turnos = [{ dia_iso: 1, ordem: 1, inicio: 540, fim: 720 }, { dia_iso: 1, ordem: 2, inicio: 1320, fim: 1560 }];
++  const agenda = { p_revisao: 0, p_fuso: "America/Sao_Paulo", p_mensagem: "Fechada neste horário", p_turnos: turnos, p_central: false };
++  await mutar("ed_salvar_agenda", agenda);
++  await mutar("ed_salvar_agenda", agenda, 409);
++  assert.equal(await avaliar("2026-11-30T14:00:00Z"), "aberta");
++  assert.equal(await avaliar("2026-12-01T04:05:00Z"), "aberta");
++  const revisaoAgenda = async () => (await ler("ed_cg_agenda", base)).revisao;
++  const feriado = { p_revisao: await revisaoAgenda(), p_dia: "2026-12-01", p_tipo: "fechada", p_turnos: [], p_motivo: "Feriado fictício" };
++  await mutar("ed_cg_excecao", feriado);
++  assert.notEqual(await avaliar("2026-12-01T04:05:00Z"), "aberta");
++  const fim = new Date(Date.now() + 3_600_000).toISOString();
++  await mutar("ed_cg_comando", { p_revisao: await revisaoAgenda(), p_modo: "FECHADO", p_inicio: null, p_fim: fim, p_motivo: "Fechamento imediato" });
++  assert.equal((await ler("ed_cg_agenda", base)).efetivo, "pausa");
++  await mutar("ed_cg_comando", { p_revisao: await revisaoAgenda(), p_modo: "ABERTO", p_inicio: null, p_fim: fim, p_motivo: "Teste de pedido" });
++  assert.equal((await ler("ed_cg_agenda", base)).efetivo, "aberta");
++  console.log("PASS agenda em dois turnos, virada de dia, feriado, CAS e fechamento imediato");
++
++  assert.equal(await ler("ed_checkout_retirada", publico, 200, "anon"), null);
++  await ler("ed_enviar_retirada", pedido(), 403, "anon");
++  await ler("enviar_pedido", { ...pedido(), p_mesa: null }, 400, "anon");
++  await ler("enviar_pedido", { ...pedido(), p_mesa: mesa }, 200, "anon");
++  await ca("retirada", { empresa, revisao: 0, habilitar: true, endereco_validado: null }, 400);
++  await ca("retirada", { empresa, revisao: 0, habilitar: true, endereco_validado: "Rua de Retirada Fictícia 90" });
++  const menu = await ler("ver_cardapio", publico, 200, "anon");
++  assert.equal(menu.ed_checkout.retirada, true);
++  assert.doesNotMatch(JSON.stringify(menu), /Rua de Retirada|Rua Comercial/);
++  assert.equal(await ler("ed_checkout_retirada", publico, 200, "anon"), "Rua de Retirada Fictícia 90");
++  const retirada = pedido();
++  await ler("ed_enviar_retirada", retirada, 200, "anon");
++  await ler("ed_enviar_retirada", retirada, 200, "anon");
++  const consulta = { ...publico, p_pedido: retirada.p_id };
++  assert.equal(await ler("ed_checkout_retirada", consulta, 200, "anon"), "Rua de Retirada Fictícia 90");
++  await conferirCg(h, "ativa");
++  await ca("retirada", { empresa, revisao: 1, habilitar: false, endereco_validado: null });
++  assert.equal(await ler("ed_checkout_retirada", publico, 200, "anon"), null);
++  assert.equal(await ler("ed_checkout_retirada", consulta, 200, "anon"), "Rua de Retirada Fictícia 90");
++  console.log("PASS QR mesa, retirada off/on com endereço validado, isolamento do endereço e replay");
++});

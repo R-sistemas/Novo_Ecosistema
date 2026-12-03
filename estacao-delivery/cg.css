@@ -1,0 +1,15 @@
+#ed-cg { margin-block: 1rem 1.5rem; padding: clamp(.8rem, 3vw, 1.5rem); background: white; border: 1px solid #d8e2d9; border-radius: .8rem; }
+#ed-cg > * + * { margin-top: .75rem; }
+#ed-cg .ed-cg-secao { border: 1px solid #d8e2d9; border-radius: .6rem; padding: .75rem; }
+#ed-cg .ed-cg-secao[open] > * + * { margin-top: .65rem; }
+#ed-cg summary { cursor: pointer; font-weight: 650; }
+#ed-cg .ed-cg-form { display: grid; gap: .65rem; }
+#ed-cg label { display: block; }
+#ed-cg input:not([type="checkbox"]), #ed-cg select, #ed-cg textarea { display: block; width: 100%; min-width: 0; box-sizing: border-box; }
+#ed-cg input[type="checkbox"] { margin: 0 .5rem; }
+#ed-cg .ed-cg-midias img { max-width: min(220px, 100%); max-height: 160px; object-fit: contain; vertical-align: middle; }
+#ed-cg .ed-cg-midias button { margin: .35rem; }
+#ed-cg .ed-cg-semana { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit,minmax(min(15rem,100%),1fr)); }
+#ed-cg fieldset { min-width: 0; border: 1px solid #d8e2d9; padding: .5rem; }
+#ed-cg [role="status"]:empty { display: none; }
+@media (min-width: 700px) { #ed-cg .ed-cg-form > button { justify-self: start; } }

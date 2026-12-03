@@ -42,7 +42,7 @@ export function configurarEventos(ctx) {
   el("barra-cardapio").hidden = false;
   document.addEventListener("cardapio:carrinho-aberto", () => {
     ctx.render();
-    if (ctx.estado.pino && ctx.estado.frete === null) ctx.agendarCotacao();
+    if (!ctx.form.hidden && ctx.estado.pino && ctx.estado.frete === null) ctx.agendarCotacao();
   });
   document.addEventListener("cardapio:carrinho-limpo", () => {
     ctx.invalidarCotacao();

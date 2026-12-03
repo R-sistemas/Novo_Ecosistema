@@ -9,6 +9,9 @@ import { configurarFrete } from "./frete.mjs";
 import { configurarPagamento } from "./pagamento.mjs";
 import { configurarEnvio } from "./envio.mjs";
 import { mostrarDestinoPedido } from "./rolagem-pedido.mjs";
+import { opcoesRecebimento } from "../../estacao-delivery/regras/recebimento.mjs";
+import { enderecoRetirada } from "../../estacao-delivery/dados/checkout.mjs";
+import { mostrarEnderecoConfirmado } from "../../estacao-delivery/interface/checkout-retirada.mjs";
 const el = id => document.getElementById(id);
 
 export function iniciarCardapio() {
@@ -49,6 +52,12 @@ export function iniciarCardapio() {
     const pedidoRetomado = await ctx.retomarPedidoMesa();
     if (ctx.p_id) {
       el("acompanhar").hidden = false;
+      if (!ctx.p_mesa && ctx.parametros.get("retirada") === "sim") {
+        const endereco = await enderecoRetirada(ctx.p_slug, ctx.p_id).catch(() => null);
+        if (endereco) mostrarEnderecoConfirmado(endereco);
+        await ctx.acompanhar(pedidoRetomado);
+        return;
+      }
       if (await ctx.acompanhar(pedidoRetomado) && !ctx.creditoTeste && !ctx.creditoQuiosque) await ctx.mostrarPix({ p_slug: ctx.p_slug, p_id: ctx.p_id, p_itens: [] });
       return;
     }
@@ -57,13 +66,33 @@ export function iniciarCardapio() {
       throw new Error("Loja fechada para novos pedidos.");
     }
     if (!menu.produtos.length) throw new Error("Nenhum produto disponível.");
+    async function confirmarPedido() {
+      history.replaceState(null, "", "?" + ctx.parametros);
+      el("pedido").hidden = true;
+      el("carrinho-cardapio").close();
+      el("vitrine").hidden = true;
+      el("barra-cardapio").hidden = true;
+      el("acompanhar").hidden = false;
+      await ctx.acompanhar();
+      mostrarDestinoPedido();
+    }
     ctx.carrinho = montarVitrine(menu.produtos);
-    if (!ctx.p_mesa && (menu.oferece_entrega === true || (ctx.entregaTeste && ctx.opcoesMP?.credito))) {
+    const recebimento = opcoesRecebimento(menu.ed_checkout, ctx.p_mesa);
+    if (!ctx.p_mesa && (recebimento || menu.oferece_entrega === true || (ctx.entregaTeste && ctx.opcoesMP?.credito))) {
       el("carrinho-cardapio").classList.add("checkout-entrega");
-      el("contexto-cardapio").textContent = "Entrega";
+      el("contexto-cardapio").textContent = recebimento?.retirada ? "Entrega e retirada" : "Entrega";
+      if (recebimento?.retirada && !recebimento.entrega) el("contexto-cardapio").textContent = "Retirada";
       el("contexto-cardapio").hidden = false;
       await iniciarCheckoutEntrega({
-        slug: ctx.p_slug, menu, carrinho: ctx.carrinho,
+        slug: ctx.p_slug, menu, carrinho: ctx.carrinho, recebimento,
+        async aoRetirar(id, endereco) {
+          ctx.p_id = id;
+          ctx.parametros.set("pedido", id);
+          ctx.parametros.set("retirada", "sim");
+          for (const chave of ["pix", "cartao", "entrega"]) ctx.parametros.delete(chave);
+          if (endereco) mostrarEnderecoConfirmado(endereco);
+          await confirmarPedido();
+        },
         aoPix(dados) {
           if (ctx.pixTeste) ctx.pixMercadoPagoTeste = true;
           else ctx.pixMercadoPagoQuiosque = true;
@@ -82,14 +111,7 @@ export function iniciarCardapio() {
             ctx.parametros.set("pix", "mercado-pago");
             ctx.parametros.delete("cartao");
           }
-          history.replaceState(null, "", "?" + ctx.parametros);
-          el("pedido").hidden = true;
-          el("carrinho-cardapio").close();
-          el("vitrine").hidden = true;
-          el("barra-cardapio").hidden = true;
-          el("acompanhar").hidden = false;
-          await ctx.acompanhar();
-          mostrarDestinoPedido();
+          await confirmarPedido();
         }
       });
       return;

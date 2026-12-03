@@ -1,6 +1,8 @@
 import { erroApi, iniciar, supabase, tokenDe, uuid } from "../../lib/supabase.mjs";
 import { municipioIbge } from "../../lib/estacao-delivery-ibge.mjs";
 
+import { carregarImagemPrevia } from "../../lib/estacao-delivery-midia.mjs";
+
 const operacoes = {
   contexto: ["ed_ca_contexto"],
   cidades: ["ed_ca_cidades"],
@@ -12,6 +14,7 @@ const operacoes = {
   envios: ["ed_ca_envios", "cidade", "pagina"],
   emitirPrevia: ["ed_ca_emitir_preview", "empresa", "ficha"],
   previa: ["ed_ca_ler_preview", "token"],
+  midiaPrevia: ["ed_ca_ler_preview", "token"],
   aprovar: ["ed_ca_aprovar_ficha", "empresa", "ficha", "publicacao", "requisicao"],
   reprovar: ["ed_ca_reprovar", "empresa", "ficha", "publicacao", "motivo", "requisicao"],
   publicar: ["ed_ca_publicar", "empresa", "revisao", "estado", "motivo", "requisicao"],
@@ -65,11 +68,14 @@ export default async function estacaoDelivery(req, res) {
     if (acao === "ibge" || acao === "criarCidade") return await cidade(res, token, acao, dados);
     if (!Object.hasOwn(operacoes, acao)) return erroApi(res, 400);
     const [nome, ...campos] = operacoes[acao];
-    if (acao === "previa" && (typeof dados.token !== "string" || !/^[a-f0-9]{64}$/.test(dados.token)))
+    const previa = acao === "previa" || acao === "midiaPrevia";
+    if (previa && (typeof dados.token !== "string" || !/^[a-f0-9]{64}$/.test(dados.token)))
       return res.status(404).json({ erro: "Prévia indisponível." });
     const parametros = Object.fromEntries(campos.map(campo => ["p_" + campo, dados[campo] ?? null]));
     if (acao === "agenda") parametros.p_central = true;
-    return await retornar(res, await rpc(nome, token, parametros), acao === "previa");
+    const resposta = await rpc(nome, token, parametros);
+    if (acao === "midiaPrevia" && resposta.ok) return await carregarImagemPrevia(res, await resposta.json(), dados.tipo);
+    return await retornar(res, resposta, previa);
   } catch {
     return erroApi(res, 503);
   }

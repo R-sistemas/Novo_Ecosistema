@@ -1,6 +1,7 @@
 import manifestCardapio from "../lib/manifest-cardapio.mjs";
 
 export default async function handler(req, res) {
+  if (req.query?.ed_midia === "1") return (await import("../lib/ed-midia.mjs")).midiaEd(req, res);
   if (req.method !== "GET") return res.status(405).end();
   if (["1","retirada"].includes(req.query?.manifesto)) return manifestCardapio(req, res);
   const { id, v } = req.query ?? {};
