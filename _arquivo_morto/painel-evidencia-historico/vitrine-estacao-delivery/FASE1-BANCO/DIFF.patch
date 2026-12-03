@@ -1,0 +1,1372 @@
+diff --git a/supabase/migrations/20261203103001_ed_cidades.sql b/supabase/migrations/20261203103001_ed_cidades.sql
+new file mode 100644
+index 0000000..b89ee61
+--- /dev/null
++++ b/supabase/migrations/20261203103001_ed_cidades.sql
+@@ -0,0 +1,62 @@
++-- ED-M01: identidade das cidades e dos hosts.
++begin;
++
++create schema ed_privado;
++revoke all on schema ed_privado from public, anon, authenticated, service_role;
++-- Fica inerte até a tabela e a implementação de ED-M09 existirem.
++create function ed_privado.flag_ativa(p_empresa uuid,p_flag text)
++returns boolean language sql stable set search_path = '' as $$ select false $$;
++revoke all on function ed_privado.flag_ativa(uuid,text) from public,anon,authenticated,service_role;
++
++create table ed_privado.cidades (
++  id uuid primary key default gen_random_uuid(),
++  municipio_ibge integer not null unique,
++  uf text not null,
++  nome_exibicao text not null check (char_length(btrim(nome_exibicao)) between 1 and 100),
++  estado text not null default 'rascunho' check (estado in ('rascunho','habilitada','arquivada')),
++  revisao bigint not null default 1 check (revisao > 0),
++  criado_em timestamptz not null default statement_timestamp(),
++  atualizado_em timestamptz not null default statement_timestamp(),
++  check (municipio_ibge between 1000000 and 9999999 and uf = case municipio_ibge / 100000
++    when 11 then 'RO' when 12 then 'AC' when 13 then 'AM' when 14 then 'RR'
++    when 15 then 'PA' when 16 then 'AP' when 17 then 'TO' when 21 then 'MA'
++    when 22 then 'PI' when 23 then 'CE' when 24 then 'RN' when 25 then 'PB'
++    when 26 then 'PE' when 27 then 'AL' when 28 then 'SE' when 29 then 'BA'
++    when 31 then 'MG' when 32 then 'ES' when 33 then 'RJ' when 35 then 'SP'
++    when 41 then 'PR' when 42 then 'SC' when 43 then 'RS' when 50 then 'MS'
++    when 51 then 'MT' when 52 then 'GO' when 53 then 'DF' else '' end and uf <> '')
++);
++
++create table ed_privado.aliases_cidade (
++  alias varchar(63) collate "C" primary key,
++  cidade_id uuid references ed_privado.cidades(id),
++  estado text not null check (estado in ('canonico','legado','reservado')),
++  criado_em timestamptz not null default statement_timestamp(),
++  check (estado = 'reservado' or cidade_id is not null),
++  check (alias ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$' and alias !~ '^[0-9]+$' and alias !~ '^xn--'),
++  check (alias not in ('www','api','admin','central','static','assets','preview','homologacao')
++    or (estado = 'reservado' and cidade_id is null))
++);
++create unique index ed_alias_canonico on ed_privado.aliases_cidade(cidade_id) where estado = 'canonico';
++insert into ed_privado.aliases_cidade(alias, estado)
++  select nome, 'reservado' from unnest(array['www','api','admin','central','static','assets','preview','homologacao']) nome;
++
++create function ed_privado.preservar_alias()
++returns trigger language plpgsql set search_path = '' as $$
++begin
++  if tg_op = 'DELETE' then
++    raise exception using errcode = '23514', message = 'Alias deve permanecer reservado';
++  end if;
++  if (new.alias, new.cidade_id) is distinct from (old.alias, old.cidade_id) then
++    raise exception using errcode = '23514', message = 'Identidade do alias é imutável';
++  end if;
++  return new;
++end
++$$;
++create trigger preservar_alias before update or delete on ed_privado.aliases_cidade
++  for each row execute function ed_privado.preservar_alias();
++
++alter table ed_privado.cidades enable row level security;
++alter table ed_privado.aliases_cidade enable row level security;
++revoke all on all tables in schema ed_privado from public, anon, authenticated, service_role;
++commit;
+diff --git a/supabase/migrations/20261203103002_ed_estabelecimentos.sql b/supabase/migrations/20261203103002_ed_estabelecimentos.sql
+new file mode 100644
+index 0000000..3d4628f
+--- /dev/null
++++ b/supabase/migrations/20261203103002_ed_estabelecimentos.sql
+@@ -0,0 +1,97 @@
++-- ED-M02: vínculo e namespace de rotas atuais e históricas.
++begin;
++
++create domain ed_privado.segmento_rota as varchar(63) collate "C" check (
++  value ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?$'
++  and value not in ('api','admin','central','assets','static','ed','preview','homologacao',
++    'cardapio','retirada','kds','monitor','equipe','login','manifest','robots','sitemap')
++);
++
++create table ed_privado.estabelecimentos (
++  empresa_id uuid primary key references public.empresas(id),
++  cidade_id uuid not null references ed_privado.cidades(id),
++  setor_slug ed_privado.segmento_rota,
++  setor_normalizado text collate "C" generated always as (coalesce(setor_slug::text, '')) stored,
++  slug_publico ed_privado.segmento_rota not null,
++  revisao_vinculo bigint not null default 1 check (revisao_vinculo > 0),
++  criado_em timestamptz not null default statement_timestamp(),
++  atualizado_em timestamptz not null default statement_timestamp(),
++  unique(cidade_id, setor_normalizado, slug_publico)
++);
++
++create table ed_privado.rotas_legadas (
++  cidade_id uuid not null references ed_privado.cidades(id),
++  setor_slug ed_privado.segmento_rota,
++  setor_normalizado text collate "C" generated always as (coalesce(setor_slug::text, '')) stored,
++  slug_publico ed_privado.segmento_rota not null,
++  empresa_id uuid not null references public.empresas(id),
++  estado text not null default 'reservada' check (estado in ('reservada','redirecionavel')),
++  criado_em timestamptz not null default statement_timestamp(),
++  primary key(cidade_id, setor_normalizado, slug_publico)
++);
++
++-- Atualiza a mesma linha para serializar a disputa entre as duas tabelas, inclusive em REPEATABLE READ.
++create function ed_privado.proteger_namespace()
++returns trigger language plpgsql set search_path = '' as $$
++declare
++  cidades uuid[];
++  cidade uuid;
++begin
++  if tg_op = 'DELETE' and tg_table_name = 'rotas_legadas' then
++    raise exception using errcode = '23514', message = 'Rota histórica deve permanecer reservada';
++  end if;
++  if tg_op = 'UPDATE' and new.empresa_id is distinct from old.empresa_id then
++    raise exception using errcode = '23514', message = 'Empresa da rota é imutável';
++  end if;
++  if tg_op = 'UPDATE' and tg_table_name = 'rotas_legadas'
++    and (new.cidade_id, new.setor_slug, new.slug_publico)
++       is distinct from (old.cidade_id, old.setor_slug, old.slug_publico) then
++    raise exception using errcode = '23514', message = 'Identidade da rota histórica é imutável';
++  end if;
++  cidades := case tg_op when 'INSERT' then array[new.cidade_id]
++    when 'DELETE' then array[old.cidade_id] else array[old.cidade_id,new.cidade_id] end;
++  for cidade in select distinct x from unnest(cidades) x order by x loop
++    update ed_privado.cidades set revisao = revisao + 1 where id = cidade;
++  end loop;
++  if tg_op = 'DELETE' then return old; end if;
++  if tg_table_name = 'estabelecimentos' then
++    if exists (select 1 from ed_privado.rotas_legadas r where r.cidade_id = new.cidade_id
++      and r.setor_normalizado = coalesce(new.setor_slug::text,'') and r.slug_publico = new.slug_publico) then
++      raise exception using errcode = '23505', message = 'Rota reservada';
++    end if;
++    if tg_op = 'UPDATE' then
++      new.revisao_vinculo := old.revisao_vinculo + 1;
++      new.atualizado_em := clock_timestamp();
++    end if;
++  elsif exists (select 1 from ed_privado.estabelecimentos e where e.cidade_id = new.cidade_id
++      and e.setor_normalizado = coalesce(new.setor_slug::text,'') and e.slug_publico = new.slug_publico) then
++    raise exception using errcode = '23505', message = 'Rota já atribuída';
++  end if;
++  return new;
++end
++$$;
++
++create function ed_privado.reservar_rota_anterior()
++returns trigger language plpgsql set search_path = '' as $$
++begin
++  if tg_op = 'DELETE' or (new.cidade_id, new.setor_slug, new.slug_publico)
++    is distinct from (old.cidade_id, old.setor_slug, old.slug_publico) then
++    insert into ed_privado.rotas_legadas(cidade_id,setor_slug,slug_publico,empresa_id,estado)
++      values(old.cidade_id,old.setor_slug,old.slug_publico,old.empresa_id,
++        case when tg_op = 'UPDATE' and old.cidade_id = new.cidade_id
++          then 'redirecionavel' else 'reservada' end);
++  end if;
++  return null;
++end
++$$;
++
++create trigger ed_namespace_vinculo before insert or update or delete on ed_privado.estabelecimentos
++  for each row execute function ed_privado.proteger_namespace();
++create trigger ed_namespace_legado before insert or update or delete on ed_privado.rotas_legadas
++  for each row execute function ed_privado.proteger_namespace();
++create trigger ed_reservar_rota after update or delete on ed_privado.estabelecimentos
++  for each row execute function ed_privado.reservar_rota_anterior();
++alter table ed_privado.estabelecimentos enable row level security;
++alter table ed_privado.rotas_legadas enable row level security;
++revoke all on ed_privado.estabelecimentos, ed_privado.rotas_legadas from public, anon, authenticated, service_role;
++commit;
+diff --git a/supabase/migrations/20261203103003_ed_fichas.sql b/supabase/migrations/20261203103003_ed_fichas.sql
+new file mode 100644
+index 0000000..2f78790
+--- /dev/null
++++ b/supabase/migrations/20261203103003_ed_fichas.sql
+@@ -0,0 +1,123 @@
++-- ED-M03: conteúdo versionado, publicação e acesso à prévia.
++begin;
++
++create table ed_privado.midias (
++  empresa_id uuid not null references public.empresas(id),
++  chave text not null default replace(gen_random_uuid()::text,'-','') check (chave ~ '^[0-9a-f]{32}$'),
++  objeto_privado text not null unique check (objeto_privado ~ '^[0-9a-f-]{36}/[0-9a-f]{32}\.(jpg|png|webp)$'),
++  mime text not null check (mime in ('image/jpeg','image/png','image/webp')),
++  verificada_em timestamptz not null,
++  primary key (empresa_id,chave),
++  check (split_part(objeto_privado,'/',1) = empresa_id::text),
++  check (objeto_privado = empresa_id::text || '/' || chave || case mime
++    when 'image/jpeg' then '.jpg' when 'image/png' then '.png' else '.webp' end)
++);
++
++create table ed_privado.fichas_revisoes (
++  empresa_id uuid not null references public.empresas(id),
++  revisao bigint not null check (revisao > 0),
++  revisao_vinculo bigint not null check (revisao_vinculo > 0),
++  autor_id uuid not null references auth.users(id),
++  criado_em timestamptz not null default statement_timestamp(),
++  estado text not null default 'rascunho'
++    check (estado in ('rascunho','enviada','reprovada','aprovada','substituida')),
++  nome text not null check (char_length(btrim(nome)) between 1 and 100),
++  segmento text not null check (char_length(btrim(segmento)) between 1 and 80),
++  logo_chave text,
++  foto_chave text,
++  primary key (empresa_id,revisao),
++  foreign key (empresa_id,logo_chave) references ed_privado.midias(empresa_id,chave),
++  foreign key (empresa_id,foto_chave) references ed_privado.midias(empresa_id,chave)
++);
++
++create table ed_privado.publicacoes (
++  empresa_id uuid primary key references public.empresas(id),
++  revisao_aprovada bigint not null,
++  estado text not null check (estado in ('publicada','despublicada')),
++  revisao bigint not null check (revisao > 0),
++  autor_id uuid not null references auth.users(id),
++  atualizado_em timestamptz not null default clock_timestamp(),
++  foreign key(empresa_id,revisao_aprovada) references ed_privado.fichas_revisoes(empresa_id,revisao)
++);
++
++create table ed_privado.previews (
++  digest bytea primary key check (octet_length(digest) = 32),
++  empresa_id uuid not null,
++  revisao bigint not null,
++  emissor uuid not null references auth.users(id),
++  criado_em timestamptz not null default clock_timestamp(),
++  expira_em timestamptz generated always as
++    (timezone('UTC',timezone('UTC',criado_em) + interval '30 minutes')) stored,
++  revogado_em timestamptz,
++  foreign key(empresa_id,revisao) references ed_privado.fichas_revisoes(empresa_id,revisao)
++);
++create index ed_preview_revisao on ed_privado.previews(empresa_id,revisao) where revogado_em is null;
++
++create function ed_privado.congelar_revisao()
++returns trigger language plpgsql set search_path = '' as $$
++begin
++  if tg_op = 'INSERT' then
++    if new.estado = 'rascunho' then return new; end if;
++  elsif tg_op = 'DELETE' then
++    if old.estado = 'rascunho' then return old; end if;
++  elsif (new.empresa_id,new.revisao,new.revisao_vinculo,new.autor_id,new.criado_em)
++    is not distinct from (old.empresa_id,old.revisao,old.revisao_vinculo,old.autor_id,old.criado_em) then
++    if old.estado = 'rascunho' and new.estado in ('rascunho','enviada') then return new; end if;
++    if (new.nome,new.segmento,new.foto_chave,new.logo_chave)
++      is not distinct from (old.nome,old.segmento,old.foto_chave,old.logo_chave)
++      and ((old.estado = 'enviada' and new.estado in ('reprovada','aprovada'))
++        or (old.estado = 'aprovada' and new.estado = 'substituida')) then return new; end if;
++  end if;
++  raise exception using errcode = '23514', message = 'Revisão congelada ou transição inválida';
++end
++$$;
++
++create function ed_privado.congelar_midia()
++returns trigger language plpgsql set search_path = '' as $$
++begin
++  raise exception using errcode = '23514', message = 'Mídia validada é imutável';
++end
++$$;
++
++create trigger ed_congelar_revisao before insert or update or delete on ed_privado.fichas_revisoes
++  for each row execute function ed_privado.congelar_revisao();
++create trigger ed_congelar_midia before update on ed_privado.midias
++  for each row execute function ed_privado.congelar_midia();
++
++create function ed_privado.aprovar_ficha(
++  p_empresa uuid,p_ficha bigint,p_publicacao bigint,p_autor uuid
++) returns bigint language plpgsql set search_path = '' as $$
++declare
++  anterior ed_privado.publicacoes;
++  vinculo bigint;
++begin
++  perform 1 from public.empresas where id = p_empresa for update;
++  select revisao_vinculo into vinculo from ed_privado.estabelecimentos
++    where empresa_id = p_empresa for share;
++  select * into anterior from ed_privado.publicacoes where empresa_id = p_empresa for update;
++  if p_publicacao is distinct from coalesce(anterior.revisao,0) or vinculo is null then
++    raise exception using errcode = '23505', message = 'Publicação ou vínculo mudou';
++  end if;
++  update ed_privado.fichas_revisoes set estado = 'aprovada'
++    where empresa_id = p_empresa and revisao = p_ficha and estado = 'enviada'
++      and revisao_vinculo = vinculo;
++  if not found then raise exception using errcode = '23505', message = 'Revisão submetida mudou'; end if;
++  update ed_privado.fichas_revisoes set estado = 'substituida'
++    where empresa_id = p_empresa and revisao = anterior.revisao_aprovada;
++  insert into ed_privado.publicacoes(empresa_id,revisao_aprovada,estado,revisao,autor_id)
++  values(p_empresa,p_ficha,'publicada',p_publicacao + 1,p_autor)
++  on conflict(empresa_id) do update set revisao_aprovada=excluded.revisao_aprovada,
++    estado=excluded.estado,revisao=excluded.revisao,autor_id=excluded.autor_id,atualizado_em=clock_timestamp();
++  update ed_privado.previews set revogado_em = clock_timestamp()
++    where empresa_id = p_empresa and revogado_em is null;
++  return p_publicacao + 1;
++end
++$$;
++
++alter table ed_privado.midias enable row level security;
++alter table ed_privado.fichas_revisoes enable row level security;
++alter table ed_privado.publicacoes enable row level security;
++alter table ed_privado.previews enable row level security;
++revoke all on ed_privado.midias,ed_privado.fichas_revisoes,ed_privado.publicacoes,ed_privado.previews
++  from public,anon,authenticated,service_role;
++commit;
+diff --git a/supabase/migrations/20261203103004_ed_autorizacao.sql b/supabase/migrations/20261203103004_ed_autorizacao.sql
+new file mode 100644
+index 0000000..8d59c95
+--- /dev/null
++++ b/supabase/migrations/20261203103004_ed_autorizacao.sql
+@@ -0,0 +1,154 @@
++-- ED-M04: papéis, revisão CA, prévia, retirada e auditoria.
++begin;
++
++insert into painel_privado.capacidades_centrais(codigo) values
++  ('ed.cidade.gerir'),('ed.vinculo.gerir'),('ed.ficha.revisar'),('ed.ficha.editar'),
++  ('ed.publicacao.gerir'),('ed.agenda.editar'),('ed.agenda.intervir'),
++  ('ed.auditoria.ler'),('ed.metricas.ler'),('ed.retirada.gerir');
++insert into painel_privado.capacidades_por_papel(papel,capacidade)
++  select 'central',codigo from painel_privado.capacidades_centrais where codigo like 'ed.%';
++
++create unique index auditoria_ed_requisicao on painel_privado.auditoria(acao,requisicao_id)
++  where acao like 'ed.%';
++
++create table ed_privado.retirada (
++  empresa_id uuid primary key references public.empresas(id),
++  retirada_habilitada boolean not null default false,
++  endereco_validado text check (char_length(btrim(endereco_validado)) between 8 and 300),
++  validado_em timestamptz,
++  validado_por uuid references auth.users(id),
++  revisao bigint not null default 1 check (revisao > 0),
++  check ((endereco_validado is null and validado_em is null and validado_por is null)
++    or (endereco_validado is not null and validado_em is not null and validado_por is not null)),
++  check (not retirada_habilitada or endereco_validado is not null)
++);
++alter table ed_privado.retirada enable row level security;
++revoke all on ed_privado.retirada from public,anon,authenticated,service_role;
++
++create function public.ed_ca_configurar_retirada(p_empresa uuid,p_revisao bigint,
++  p_habilitar boolean,p_endereco_validado text,p_requisicao uuid)
++returns jsonb language plpgsql security definer set search_path = '' as $$
++declare
++  autor uuid := painel_privado.central_autor('ed.retirada.gerir');
++  anterior ed_privado.retirada;
++  evento painel_privado.auditoria;
++  endereco text := nullif(btrim(p_endereco_validado),'');
++  resultado jsonb;
++begin
++  if p_habilitar is null or p_revisao is null or p_requisicao is null then
++    raise exception using errcode = '22023', message = 'Configuração de retirada inválida';
++  end if;
++  perform 1 from public.empresas where id = p_empresa for update;
++  if not found then raise exception using errcode = 'P0002', message = 'Empresa inexistente'; end if;
++  if not ed_privado.flag_ativa(p_empresa,'ed_ca') then raise insufficient_privilege; end if;
++  resultado := jsonb_build_object('habilitada',p_habilitar,'revisao',p_revisao + 1,
++    'endereco_alterado',endereco is not null);
++  select * into evento from painel_privado.auditoria
++    where acao = 'ed.retirada.configurar' and requisicao_id = p_requisicao;
++  if found then
++    if evento.autor_id = autor and evento.entidade_id = p_empresa::text
++      and evento.depois - 'impressao' = resultado
++      and evento.depois->>'impressao' is not distinct from encode(sha256(convert_to(endereco,'UTF8')),'hex')
++      then return resultado; end if;
++    raise exception using errcode = '23505', message = 'Requisição já utilizada';
++  end if;
++  select * into anterior from ed_privado.retirada where empresa_id = p_empresa;
++  if p_revisao is distinct from coalesce(anterior.revisao,0) then
++    raise exception using errcode = '23505', message = 'Configuração de retirada desatualizada';
++  end if;
++  if p_habilitar and coalesce(endereco,anterior.endereco_validado) is null then
++    raise exception using errcode = '22023', message = 'Valide o endereço de retirada antes de habilitar';
++  end if;
++  insert into ed_privado.retirada values(p_empresa,p_habilitar,coalesce(endereco,anterior.endereco_validado),
++    case when endereco is null then anterior.validado_em else clock_timestamp() end,
++    case when endereco is null then anterior.validado_por else autor end,p_revisao + 1)
++    on conflict(empresa_id) do update set retirada_habilitada=excluded.retirada_habilitada,
++      endereco_validado=excluded.endereco_validado,validado_em=excluded.validado_em,
++      validado_por=excluded.validado_por,revisao=excluded.revisao;
++  insert into painel_privado.auditoria(autor_id,escopo,acao,entidade,entidade_id,antes,depois,requisicao_id)
++    values(autor,'plataforma','ed.retirada.configurar','empresa',p_empresa::text,
++      jsonb_build_object('habilitada',coalesce(anterior.retirada_habilitada,false),'revisao',p_revisao),
++      resultado || jsonb_build_object('impressao',encode(sha256(convert_to(endereco,'UTF8')),'hex')),p_requisicao);
++  return resultado;
++end
++$$;
++
++create function public.ed_ca_aprovar_ficha(p_empresa uuid,p_ficha bigint,p_publicacao bigint,
++  p_requisicao uuid)
++returns bigint language plpgsql security definer set search_path = '' as $$
++declare
++  autor uuid := painel_privado.central_autor('ed.ficha.revisar');
++  evento painel_privado.auditoria;
++  resultado bigint;
++  depois jsonb := jsonb_build_object('ficha',p_ficha,'revisao',p_publicacao+1);
++begin
++  if p_ficha is null or p_publicacao is null or p_requisicao is null then
++    raise exception using errcode = '22023', message = 'Aprovação inválida';
++  end if;
++  perform 1 from public.empresas where id = p_empresa for update;
++  if not ed_privado.flag_ativa(p_empresa,'ed_ca') then raise insufficient_privilege; end if;
++  select * into evento from painel_privado.auditoria
++    where acao = 'ed.ficha.aprovar' and requisicao_id = p_requisicao;
++  if found then
++    if evento.autor_id = autor and evento.entidade_id = p_empresa::text and evento.depois = depois
++      then return p_publicacao + 1; end if;
++    raise exception using errcode = '23505', message = 'Requisição já utilizada';
++  end if;
++  resultado := ed_privado.aprovar_ficha(p_empresa,p_ficha,p_publicacao,autor);
++  insert into painel_privado.auditoria(autor_id,escopo,acao,entidade,entidade_id,antes,depois,requisicao_id)
++    values(autor,'plataforma','ed.ficha.aprovar','empresa',p_empresa::text,
++      jsonb_build_object('revisao',p_publicacao),depois,p_requisicao);
++  return resultado;
++end
++$$;
++
++create function public.ed_ca_emitir_preview(p_empresa uuid,p_ficha bigint)
++returns text language plpgsql security definer set search_path = '' as $$
++declare
++  autor uuid := painel_privado.central_autor('ed.ficha.revisar');
++  token text := replace(gen_random_uuid()::text || gen_random_uuid()::text,'-','');
++begin
++  perform 1 from public.empresas where id = p_empresa for update;
++  if not ed_privado.flag_ativa(p_empresa,'ed_ca') then raise insufficient_privilege; end if;
++  if not exists(select 1 from ed_privado.fichas_revisoes
++      where empresa_id=p_empresa and revisao=p_ficha and estado='enviada') then
++    raise exception using errcode='P0002', message='Prévia inexistente';
++  end if;
++  update ed_privado.previews set revogado_em = clock_timestamp()
++    where empresa_id = p_empresa and revogado_em is null;
++  insert into ed_privado.previews(digest,empresa_id,revisao,emissor)
++    values(sha256(decode(token,'hex')),p_empresa,p_ficha,autor);
++  insert into painel_privado.auditoria(autor_id,escopo,acao,entidade,entidade_id,depois,requisicao_id)
++    values(autor,'plataforma','ed.preview.emitir','empresa',p_empresa::text,
++      jsonb_build_object('ficha',p_ficha),gen_random_uuid());
++  return token;
++end
++$$;
++
++create function public.ed_ca_ler_preview(p_token text)
++returns jsonb language plpgsql security definer set search_path = '' as $$
++declare
++  autor uuid := painel_privado.central_autor('ed.ficha.revisar');
++  resultado jsonb;
++begin
++  if p_token is not null and p_token collate "C" ~ '^[0-9a-f]{64}$' then
++    select jsonb_build_object('nome',f.nome,'segmento',f.segmento,'logo',f.logo_chave,'foto',f.foto_chave)
++      into resultado
++    from ed_privado.previews p join ed_privado.fichas_revisoes f using(empresa_id,revisao)
++    join ed_privado.estabelecimentos e on e.empresa_id=f.empresa_id and e.revisao_vinculo=f.revisao_vinculo
++    where p.digest=sha256(decode(p_token,'hex')) and p.revogado_em is null
++      and p.expira_em > clock_timestamp() and f.estado='enviada'
++      and ed_privado.flag_ativa(p.empresa_id,'ed_ca');
++  end if;
++  if resultado is null then raise exception using errcode='P0002', message='Prévia inexistente'; end if;
++  return resultado;
++end
++$$;
++
++revoke all on function public.ed_ca_configurar_retirada(uuid,bigint,boolean,text,uuid),
++  public.ed_ca_aprovar_ficha(uuid,bigint,bigint,uuid),public.ed_ca_emitir_preview(uuid,bigint),
++  public.ed_ca_ler_preview(text) from public,anon,authenticated,service_role;
++grant execute on function public.ed_ca_configurar_retirada(uuid,bigint,boolean,text,uuid),
++  public.ed_ca_aprovar_ficha(uuid,bigint,bigint,uuid),public.ed_ca_emitir_preview(uuid,bigint),
++  public.ed_ca_ler_preview(text) to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203103005_ed_agenda.sql b/supabase/migrations/20261203103005_ed_agenda.sql
+new file mode 100644
+index 0000000..a2d0da1
+--- /dev/null
++++ b/supabase/migrations/20261203103005_ed_agenda.sql
+@@ -0,0 +1,205 @@
++-- ED-M05: agenda, calendário e cálculo único de disponibilidade.
++begin;
++
++create table ed_privado.agendas (
++  empresa_id uuid primary key references public.empresas(id),
++  fuso text not null,
++  mensagem_fechamento text check (char_length(mensagem_fechamento) <= 240),
++  revisao bigint not null default 1 check (revisao > 0),
++  autor_id uuid not null references auth.users(id),
++  atualizado_em timestamptz not null default clock_timestamp()
++);
++
++create function ed_privado.validar_agenda()
++returns trigger language plpgsql set search_path = '' as $$
++begin
++  if not exists (select 1 from pg_catalog.pg_timezone_names where name = new.fuso)
++    or (new.fuso <> 'UTC' and new.fuso !~ '^[A-Za-z_]+/[A-Za-z0-9_+/-]+$')
++    or new.fuso like 'posix/%' or new.fuso like 'right/%' then
++    raise exception using errcode = '22023', message = 'Fuso IANA inválido';
++  end if;
++  if tg_op = 'UPDATE' then
++    if new.empresa_id <> old.empresa_id or new.revisao <> old.revisao + 1 then
++      raise exception using errcode = '23505', message = 'Revisão de agenda inválida';
++    end if;
++    new.atualizado_em := clock_timestamp();
++  end if;
++  return new;
++end
++$$;
++create trigger validar_agenda before insert or update on ed_privado.agendas
++  for each row execute function ed_privado.validar_agenda();
++
++create table ed_privado.turnos (
++  empresa_id uuid not null references ed_privado.agendas(empresa_id),
++  dia_iso smallint not null check (dia_iso between 1 and 7),
++  ordem smallint not null check (ordem between 1 and 2),
++  inicio smallint not null check (inicio between 0 and 1439),
++  fim smallint not null check (fim between 1 and 2879 and fim > inicio and fim <= inicio + 1440),
++  primary key(empresa_id,dia_iso,ordem)
++);
++
++create table ed_privado.excecoes_agenda (
++  empresa_id uuid not null references ed_privado.agendas(empresa_id),
++  data_local date not null,
++  tipo text not null check (tipo in ('fechada','turnos_especiais')),
++  turnos int4range[] not null default '{}',
++  autor_id uuid not null references auth.users(id),
++  motivo text not null check (char_length(btrim(motivo)) between 1 and 240),
++  primary key(empresa_id,data_local),
++  check ((tipo = 'fechada' and cardinality(turnos) = 0)
++    or (tipo = 'turnos_especiais' and cardinality(turnos) between 1 and 2 and array_ndims(turnos) = 1))
++);
++
++create table ed_privado.comandos_agenda (
++  empresa_id uuid not null references ed_privado.agendas(empresa_id),
++  escopo text not null check (escopo in ('CA','CG')),
++  modo text not null check (modo in ('AUTO','ABERTO','FECHADO')),
++  vigencia tstzrange not null check (not isempty(vigencia) and lower_inc(vigencia)
++    and not upper_inc(vigencia) and not lower_inf(vigencia) and not upper_inf(vigencia)
++    and isfinite(lower(vigencia)) and isfinite(upper(vigencia))),
++  autor_id uuid not null references auth.users(id),
++  motivo text not null check (char_length(btrim(motivo)) between 1 and 240),
++  primary key (empresa_id,escopo)
++);
++
++create function ed_privado.versao_agenda()
++returns trigger language plpgsql set search_path = '' as $$
++declare empresa uuid := case when tg_op = 'DELETE' then old.empresa_id else new.empresa_id end;
++begin
++  if tg_op = 'UPDATE' and new.empresa_id <> old.empresa_id then
++    raise exception using errcode = '23514', message = 'Empresa da agenda é imutável';
++  end if;
++  perform 1 from public.empresas where id = empresa for update;
++  update ed_privado.agendas set revisao = revisao + 1 where empresa_id = empresa;
++  if tg_op = 'DELETE' then return old; end if;
++  if tg_table_name = 'turnos' then
++    if exists (
++      select 1 from ed_privado.turnos t cross join (values(-10080),(0),(10080)) as week(desloc)
++      where t.empresa_id = empresa
++        and (tg_op <> 'UPDATE' or (t.dia_iso,t.ordem) <> (old.dia_iso,old.ordem))
++        and int4range((t.dia_iso-1)*1440+t.inicio+week.desloc,(t.dia_iso-1)*1440+t.fim+week.desloc)
++          && int4range((new.dia_iso-1)*1440+new.inicio,(new.dia_iso-1)*1440+new.fim)
++    ) then raise exception using errcode = '23514', message = 'Turnos sobrepostos'; end if;
++  elsif tg_table_name = 'excecoes_agenda' then
++    if exists (select 1 from unnest(new.turnos) t where t is null or isempty(t)
++        or lower_inf(t) or upper_inf(t) or lower(t) not between 0 and 1439
++        or upper(t) > lower(t) + 1440)
++      or (select count(*) from unnest(new.turnos) with ordinality t(r,i)
++          join unnest(new.turnos) with ordinality u(r,i) on t.i < u.i and t.r && u.r) > 0 then
++      raise exception using errcode = '23514', message = 'Turnos especiais inválidos';
++    end if;
++  end if;
++  return new;
++end
++$$;
++create trigger ed_turnos_versao before insert or update or delete on ed_privado.turnos
++  for each row execute function ed_privado.versao_agenda();
++create trigger ed_excecoes_versao before insert or update or delete on ed_privado.excecoes_agenda
++  for each row execute function ed_privado.versao_agenda();
++create trigger ed_comandos_versao before insert or update or delete on ed_privado.comandos_agenda
++  for each row execute function ed_privado.versao_agenda();
++
++create function ed_privado.agenda_efetiva(p_empresa uuid,p_instante timestamptz)
++returns text language plpgsql stable set search_path = '' as $$
++declare
++  local_em timestamp;
++  minuto int;
++  dia int;
++  modo_atual text;
++  especiais int4range[];
++begin
++  select p_instante at time zone a.fuso into local_em
++    from ed_privado.agendas a where a.empresa_id = p_empresa;
++  if local_em is null then return 'indisponivel'; end if;
++  select modo into modo_atual from ed_privado.comandos_agenda
++    where empresa_id = p_empresa and modo <> 'AUTO' and vigencia @> p_instante
++    order by escopo limit 1;
++  if modo_atual = 'ABERTO' then return 'aberta'; end if;
++  if modo_atual = 'FECHADO' then return 'pausa'; end if;
++  minuto := extract(hour from local_em)::int * 60 + extract(minute from local_em)::int;
++  dia := extract(isodow from local_em)::int;
++  select turnos into especiais from ed_privado.excecoes_agenda
++    where empresa_id = p_empresa and data_local = local_em::date;
++  if found then
++    if exists (select 1 from unnest(especiais) r where r @> minuto) then return 'aberta'; end if;
++    return 'fora_do_horario';
++  end if;
++  if exists (select 1 from ed_privado.turnos where empresa_id = p_empresa and dia_iso = dia
++      and minuto >= inicio and minuto < fim) then return 'aberta'; end if;
++  select turnos into especiais from ed_privado.excecoes_agenda
++    where empresa_id = p_empresa and data_local = local_em::date - 1;
++  if found then
++    if exists (select 1 from unnest(especiais) r where r @> (minuto + 1440)) then return 'aberta'; end if;
++  elsif exists (select 1 from ed_privado.turnos where empresa_id = p_empresa
++    and dia_iso = (dia + 5) % 7 + 1 and minuto + 1440 < fim) then return 'aberta'; end if;
++  return 'fora_do_horario';
++end
++$$;
++
++alter table ed_privado.agendas enable row level security;
++alter table ed_privado.turnos enable row level security;
++alter table ed_privado.excecoes_agenda enable row level security;
++alter table ed_privado.comandos_agenda enable row level security;
++revoke all on ed_privado.agendas,ed_privado.turnos,ed_privado.excecoes_agenda,ed_privado.comandos_agenda
++  from public,anon,authenticated,service_role;
++-- Contrato da escrita da agenda-base. A revisão é confirmada sob a mesma trava da admissão.
++create function public.ed_salvar_agenda(p_empresa uuid,p_revisao bigint,p_fuso text,
++  p_mensagem text,p_turnos jsonb,p_central boolean,p_requisicao uuid)
++returns bigint language plpgsql security definer set search_path = '' as $$
++declare
++  autor uuid;
++  anterior bigint;
++  resultado bigint;
++  evento painel_privado.auditoria;
++  impressao text;
++begin
++  if p_revisao is null or p_revisao < 0 or p_central is null or p_requisicao is null
++    or jsonb_typeof(p_turnos) is distinct from 'array' then
++    raise exception using errcode='22023',message='Agenda inválida';
++  end if;
++  if jsonb_array_length(p_turnos)>14 then
++    raise exception using errcode='22023',message='Agenda inválida';
++  end if;
++  if p_central then
++    autor := painel_privado.central_autor('ed.agenda.editar');
++  else
++    if p_empresa is null then raise insufficient_privilege; end if;
++    perform public.painel_contexto_operacional(p_empresa);
++    autor := auth.uid();
++  end if;
++  perform 1 from public.empresas where id=p_empresa for update;
++  if not ed_privado.flag_ativa(p_empresa,case when p_central then 'ed_ca' else 'ed_cg' end)
++    then raise insufficient_privilege; end if;
++  impressao := encode(sha256(convert_to(jsonb_build_array(p_revisao,p_fuso,p_mensagem,p_turnos)::text,'UTF8')),'hex');
++  select * into evento from painel_privado.auditoria where acao='ed.agenda.salvar' and requisicao_id=p_requisicao;
++  if found then
++    if evento.autor_id=autor and evento.entidade_id=p_empresa::text
++      and evento.depois->>'impressao'=impressao then return (evento.depois->>'revisao')::bigint; end if;
++    raise exception using errcode='23505',message='Requisição já utilizada';
++  end if;
++  select revisao into anterior from ed_privado.agendas where empresa_id=p_empresa;
++  if coalesce(anterior,0)<>p_revisao then
++    raise exception using errcode='23505',message='Agenda atualizada em outra sessão';
++  end if;
++  insert into ed_privado.agendas(empresa_id,fuso,mensagem_fechamento,autor_id)
++    values(p_empresa,p_fuso,p_mensagem,autor)
++    on conflict(empresa_id) do update set fuso=excluded.fuso,mensagem_fechamento=excluded.mensagem_fechamento,
++      autor_id=excluded.autor_id,revisao=ed_privado.agendas.revisao+1;
++  delete from ed_privado.turnos where empresa_id=p_empresa;
++  insert into ed_privado.turnos
++    select p_empresa,t.dia_iso,t.ordem,t.inicio,t.fim
++    from jsonb_to_recordset(p_turnos) t(dia_iso smallint,ordem smallint,inicio smallint,fim smallint);
++  select revisao into resultado from ed_privado.agendas where empresa_id=p_empresa;
++  insert into painel_privado.auditoria(autor_id,escopo,empresa_id,acao,entidade,entidade_id,antes,depois,requisicao_id)
++    values(autor,case when p_central then 'plataforma' else 'loja' end,
++      case when p_central then null else p_empresa end,'ed.agenda.salvar','empresa',p_empresa::text,
++      jsonb_build_object('revisao',p_revisao),jsonb_build_object('revisao',resultado,'impressao',impressao),p_requisicao);
++  return resultado;
++end
++$$;
++revoke all on function public.ed_salvar_agenda(uuid,bigint,text,text,jsonb,boolean,uuid)
++  from public,anon,authenticated,service_role;
++grant execute on function public.ed_salvar_agenda(uuid,bigint,text,text,jsonb,boolean,uuid) to authenticated;
++
++commit;
+diff --git a/supabase/migrations/20261203103006_ed_admissao.sql b/supabase/migrations/20261203103006_ed_admissao.sql
+new file mode 100644
+index 0000000..579c223
+--- /dev/null
++++ b/supabase/migrations/20261203103006_ed_admissao.sql
+@@ -0,0 +1,33 @@
++-- ED-M06: guarda comum para pedidos novos, dormente até o rollout.
++begin;
++
++create function ed_privado.proteger_admissao()
++returns trigger language plpgsql security definer set search_path = '' as $$
++declare
++  estado text;
++begin
++  if not ed_privado.flag_ativa(new.empresa_id,'ed_agenda') then return new; end if;
++  perform 1 from public.empresas where id = new.empresa_id for share;
++  -- O mesmo identificador espera a primeira admissão. A RPC original
++  -- continua responsável por aceitar somente replay de mesma empresa e corpo.
++  perform pg_advisory_xact_lock(hashtextextended(new.id::text, 841607));
++  if exists (select 1 from public.pedidos_online where id = new.id and empresa_id = new.empresa_id)
++    or not ed_privado.flag_ativa(new.empresa_id,'ed_agenda') then return new; end if;
++  perform 1 from ed_privado.agendas where empresa_id=new.empresa_id for share;
++  -- A guarda de licença existente também permanece ativa para pedidos novos.
++  if exists (select 1 from painel_privado.situacao_empresa(new.empresa_id)
++       where efetivo in ('bloqueada_parcial','bloqueada_total')) then
++    raise exception using errcode='P0751', message='indisponivel';
++  end if;
++  estado := ed_privado.agenda_efetiva(new.empresa_id,clock_timestamp());
++  if estado <> 'aberta' then
++    raise exception using errcode='P0001', message=estado;
++  end if;
++  return new;
++end
++$$;
++
++create trigger ed_proteger_admissao before insert on public.pedidos_online
++  for each row execute function ed_privado.proteger_admissao();
++
++commit;
+diff --git a/supabase/migrations/20261203103007_ed_projecao.sql b/supabase/migrations/20261203103007_ed_projecao.sql
+new file mode 100644
+index 0000000..46f14d7
+--- /dev/null
++++ b/supabase/migrations/20261203103007_ed_projecao.sql
+@@ -0,0 +1,97 @@
++-- ED-M07: projeção mínima, eligibility em tempo real e revisão por cidade.
++begin;
++
++create table ed_privado.revisoes_cidade (
++  cidade_id uuid primary key references ed_privado.cidades(id),
++  revisao bigint not null default 1 check (revisao > 0)
++);
++alter table ed_privado.revisoes_cidade enable row level security;
++revoke all on ed_privado.revisoes_cidade from public,anon,authenticated,service_role;
++
++create function ed_privado.avancar_cidade(p_cidade uuid)
++returns void language sql set search_path = '' as $$
++  insert into ed_privado.revisoes_cidade(cidade_id)
++    select p_cidade where p_cidade is not null
++  on conflict(cidade_id) do update set revisao=ed_privado.revisoes_cidade.revisao+1;
++$$;
++
++create function ed_privado.invalidar_projecao()
++returns trigger language plpgsql security definer set search_path = '' as $$
++declare
++  depois jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
++  antes jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
++  cidade uuid;
++begin
++  if tg_table_name = 'cidades' then
++    perform ed_privado.avancar_cidade(new.id);
++  elsif coalesce(depois->>'cidade_id',antes->>'cidade_id') is not null then
++    for cidade in select distinct valor::uuid from (values (depois->>'cidade_id'),(antes->>'cidade_id')) v(valor)
++      where valor is not null order by 1
++    loop
++      perform ed_privado.avancar_cidade(cidade);
++    end loop;
++  else
++    select cidade_id into cidade from ed_privado.estabelecimentos
++      where empresa_id=(coalesce(depois,antes)->>'empresa_id')::uuid;
++    perform ed_privado.avancar_cidade(cidade);
++  end if;
++  return null;
++end
++$$;
++
++create trigger ed_revisao_cidade after insert or update of municipio_ibge,uf,nome_exibicao,estado on ed_privado.cidades
++  for each row execute function ed_privado.invalidar_projecao();
++create trigger ed_revisao_alias after insert or update on ed_privado.aliases_cidade
++  for each row execute function ed_privado.invalidar_projecao();
++create trigger ed_revisao_estabelecimento after insert or update or delete on ed_privado.estabelecimentos
++  for each row execute function ed_privado.invalidar_projecao();
++create trigger ed_revisao_publicacao after insert or update or delete on ed_privado.publicacoes
++  for each row execute function ed_privado.invalidar_projecao();
++create trigger ed_revisao_suspensao after insert or update or delete on painel_privado.central_suspensoes
++  for each row execute function ed_privado.invalidar_projecao();
++create trigger ed_revisao_licenca after insert or update or delete on painel_privado.central_licencas
++  for each row execute function ed_privado.invalidar_projecao();
++create trigger ed_revisao_agenda after insert or update or delete on ed_privado.agendas
++  for each row execute function ed_privado.invalidar_projecao();
++
++create view ed_privado.lojas_publicaveis as
++  select e.empresa_id,e.cidade_id,a.alias,c.nome_exibicao cidade,c.uf,f.nome,f.segmento,
++    f.logo_chave logo,f.foto_chave foto,
++    '/' || concat_ws('/',e.setor_slug,e.slug_publico) caminho,
++    r.revisao,
++    case when not ed_privado.flag_ativa(e.empresa_id,'ed_agenda') then 'aberta'
++      when ed_privado.agenda_efetiva(e.empresa_id,statement_timestamp())='aberta' then 'aberta'
++      else 'fechada' end estado
++  from ed_privado.estabelecimentos e
++  join ed_privado.cidades c on c.id=e.cidade_id and c.estado='habilitada'
++  join ed_privado.aliases_cidade a on a.cidade_id=c.id and a.estado='canonico'
++  join ed_privado.revisoes_cidade r on r.cidade_id=c.id
++  join ed_privado.publicacoes p on p.empresa_id=e.empresa_id and p.estado='publicada'
++  join ed_privado.fichas_revisoes f on f.empresa_id=p.empresa_id and f.revisao=p.revisao_aprovada
++    and f.estado='aprovada' and f.revisao_vinculo=e.revisao_vinculo
++  where ed_privado.flag_ativa(e.empresa_id,'ed_publica')
++    and not exists (select 1 from painel_privado.situacao_empresa(e.empresa_id)
++      where efetivo in ('bloqueada_total','bloqueada_parcial'));
++revoke all on ed_privado.lojas_publicaveis from public,anon,authenticated,service_role;
++
++create function public.ed_servico_cidades()
++returns table(alias text,cidade text,uf text,revisao bigint)
++language sql stable security definer set search_path = '' as $$
++  select distinct l.alias::text,l.cidade,l.uf,l.revisao from ed_privado.lojas_publicaveis l
++  order by l.cidade,l.alias::text;
++$$;
++
++create function public.ed_servico_diretorio(p_alias text,p_limite int,p_caminho text default null)
++returns table(alias text,cidade text,uf text,revisao bigint,caminho text,
++  nome text,segmento text,logo text,foto text,estado text,compartilhar boolean)
++language sql stable security definer set search_path = '' as $$
++  select l.alias::text,l.cidade,l.uf,l.revisao,l.caminho,l.nome,l.segmento,l.logo,l.foto,l.estado,
++    l.estado='aberta'
++  from ed_privado.lojas_publicaveis l where l.alias=p_alias and (p_caminho is null or l.caminho=p_caminho)
++  order by l.nome,l.caminho limit greatest(1,least(coalesce(p_limite,24),100));
++$$;
++revoke all on function public.ed_servico_cidades(),public.ed_servico_diretorio(text,int,text)
++  from public,anon,authenticated,service_role;
++grant execute on function public.ed_servico_cidades(),public.ed_servico_diretorio(text,int,text) to service_role;
++
++commit;
+diff --git a/supabase/migrations/20261203103008_ed_metricas.sql b/supabase/migrations/20261203103008_ed_metricas.sql
+new file mode 100644
+index 0000000..52cd595
+--- /dev/null
++++ b/supabase/migrations/20261203103008_ed_metricas.sql
+@@ -0,0 +1,110 @@
++-- ED-M08: agregação sem dados pessoais e atribuição privada, única por pedido.
++begin;
++
++create table ed_privado.metricas_diarias (
++  dia_utc date not null,
++  evento text not null check (evento in ('visita_cidade','clique_co')),
++  cidade_id uuid not null references ed_privado.cidades(id),
++  empresa_id uuid references public.empresas(id),
++  origem text check (origem in ('vitrine','direto')),
++  contador bigint not null default 1 check (contador > 0),
++  check ((evento='visita_cidade' and empresa_id is null and origem is null)
++    or (evento='clique_co' and empresa_id is not null and origem is not null)),
++  unique nulls not distinct(dia_utc,evento,cidade_id,empresa_id,origem)
++);
++
++-- A FK composta impede atribuição de um pedido à empresa de outro tenant.
++-- Não se altera nenhuma coluna nem o formato retornado pelas RPCs de pedido.
++create unique index ed_pedido_empresa on public.pedidos_online(id,empresa_id);
++create table ed_privado.origens_pedido (
++  pedido_id uuid primary key,
++  empresa_id uuid not null,
++  cidade_id uuid references ed_privado.cidades(id),
++  origem_descoberta text not null check (origem_descoberta in ('vitrine','direto')),
++  atribuido_em timestamptz not null default clock_timestamp(),
++  foreign key(pedido_id,empresa_id) references public.pedidos_online(id,empresa_id) on delete cascade,
++  check ((origem_descoberta='vitrine') = (cidade_id is not null))
++);
++
++alter table ed_privado.metricas_diarias enable row level security;
++alter table ed_privado.origens_pedido enable row level security;
++revoke all on ed_privado.metricas_diarias,ed_privado.origens_pedido from public,anon,authenticated,service_role;
++
++create function public.ed_servico_contar(p_alias text,p_evento text,p_caminho text,p_origem text)
++returns boolean language plpgsql security definer set search_path = '' as $$
++declare
++  cidade uuid;
++  empresa uuid;
++begin
++  if p_evento = 'visita_cidade' and p_caminho is null and p_origem is null then
++    select l.cidade_id into cidade from ed_privado.lojas_publicaveis l where l.alias=p_alias limit 1;
++  elsif p_evento = 'clique_co' and p_origem in ('vitrine','direto') and p_caminho is not null then
++    select l.cidade_id,l.empresa_id into cidade,empresa
++      from ed_privado.lojas_publicaveis l where l.alias=p_alias and l.caminho=p_caminho;
++  else
++    raise exception using errcode='22023',message='Evento incompatível';
++  end if;
++  if cidade is null then return false; end if;
++  insert into ed_privado.metricas_diarias(dia_utc,evento,cidade_id,empresa_id,origem)
++    values((clock_timestamp() at time zone 'UTC')::date,p_evento,cidade,empresa,p_origem)
++    on conflict(dia_utc,evento,cidade_id,empresa_id,origem)
++    do update set contador=ed_privado.metricas_diarias.contador+1;
++  return true;
++end
++$$;
++
++-- O servidor consumidor deve comprovar a origem antes de chamar. Nenhuma
++-- declaração do navegador, token de pedido ou URL íntegra é aceita aqui.
++create function public.ed_servico_atribuir_pedido(p_pedido uuid,p_empresa uuid,p_origem text,p_alias text)
++returns void language plpgsql security definer set search_path = '' as $$
++declare
++  anterior ed_privado.origens_pedido;
++  cidade uuid;
++begin
++  if p_origem is null or p_origem not in ('vitrine','direto')
++    or (p_origem='vitrine') <> (p_alias is not null) then
++    raise exception using errcode='22023',message='Origem incompatível';
++  end if;
++  perform 1 from public.empresas where id=p_empresa for share;
++  if not ed_privado.flag_ativa(p_empresa,'ed_publica') then raise insufficient_privilege; end if;
++  perform 1 from public.pedidos_online where id=p_pedido and empresa_id=p_empresa for update;
++  if not found then raise exception using errcode='P0002',message='Pedido inexistente'; end if;
++  select * into anterior from ed_privado.origens_pedido where pedido_id=p_pedido;
++  if found then
++    if anterior.origem_descoberta=p_origem and (p_origem='direto' or exists (
++      select 1 from ed_privado.aliases_cidade a where a.alias=p_alias and a.cidade_id=anterior.cidade_id))
++      then return; end if;
++    raise exception using errcode='23505',message='Origem já registrada';
++  end if;
++  if p_origem='vitrine' then
++    select cidade_id into cidade from ed_privado.lojas_publicaveis where empresa_id=p_empresa and alias=p_alias;
++    if not found then raise exception using errcode='22023',message='Origem incompatível com a loja'; end if;
++  end if;
++  insert into ed_privado.origens_pedido(pedido_id,empresa_id,origem_descoberta,cidade_id)
++    values(p_pedido,p_empresa,p_origem,cidade);
++end
++$$;
++
++create function public.ed_ca_metricas(p_inicio date,p_fim date)
++returns table(dia date,evento text,cidade text,loja text,origem text,contador bigint)
++language plpgsql stable security definer set search_path = '' as $$
++begin
++  perform painel_privado.central_autor('ed.metricas.ler');
++  if p_inicio is null or p_fim is null or not isfinite(p_inicio) or not isfinite(p_fim)
++    or p_fim - p_inicio not between 0 and 30 then
++    raise exception using errcode='22023',message='Período inválido';
++  end if;
++  return query select m.dia_utc,m.evento,c.nome_exibicao,e.nome,m.origem,m.contador
++    from ed_privado.metricas_diarias m join ed_privado.cidades c on c.id=m.cidade_id
++    left join public.empresas e on e.id=m.empresa_id
++    where m.dia_utc between p_inicio and p_fim
++    order by m.dia_utc,c.nome_exibicao,m.evento,e.nome,m.origem;
++end
++$$;
++revoke all on function public.ed_servico_contar(text,text,text,text),
++  public.ed_servico_atribuir_pedido(uuid,uuid,text,text),public.ed_ca_metricas(date,date)
++  from public,anon,authenticated,service_role;
++grant execute on function public.ed_servico_contar(text,text,text,text),
++  public.ed_servico_atribuir_pedido(uuid,uuid,text,text) to service_role;
++grant execute on function public.ed_ca_metricas(date,date) to authenticated;
++commit;
+diff --git a/supabase/migrations/20261203103009_ed_rollout.sql b/supabase/migrations/20261203103009_ed_rollout.sql
+new file mode 100644
+index 0000000..d8571bc
+--- /dev/null
++++ b/supabase/migrations/20261203103009_ed_rollout.sql
+@@ -0,0 +1,61 @@
++-- ED-M09: rollout por empresa ou cidade. Sem linhas iniciais e sem efeitos fora do piloto.
++begin;
++
++create table ed_privado.rollout (
++  id bigint generated always as identity primary key,
++  empresa_id uuid references public.empresas(id),
++  cidade_id uuid references ed_privado.cidades(id),
++  ed_ca boolean not null default false,
++  ed_cg boolean not null default false,
++  ed_agenda boolean not null default false,
++  ed_publica boolean not null default false,
++  ed_co_canonico boolean not null default false,
++  ed_redirect_legado boolean not null default false,
++  ed_pwa boolean not null default false,
++  check ((empresa_id is null) <> (cidade_id is null)),
++  unique(empresa_id),
++  unique(cidade_id)
++);
++alter table ed_privado.rollout enable row level security;
++revoke all on ed_privado.rollout from public,anon,authenticated,service_role;
++
++create function ed_privado.travar_rollout()
++returns trigger language plpgsql set search_path = '' as $$
++declare
++  alvo_empresa uuid := case when tg_op = 'DELETE' then old.empresa_id else new.empresa_id end;
++  alvo_cidade uuid := case when tg_op = 'DELETE' then old.cidade_id else new.cidade_id end;
++begin
++  if tg_op='UPDATE' and (new.empresa_id,new.cidade_id) is distinct from (old.empresa_id,old.cidade_id) then
++    raise exception using errcode='23514',message='Escopo de rollout é imutável';
++  end if;
++  if alvo_empresa is not null then
++    perform 1 from public.empresas e where e.id=alvo_empresa for update;
++  else
++    perform 1 from public.empresas e join ed_privado.estabelecimentos v on v.empresa_id=e.id
++      where v.cidade_id=alvo_cidade order by e.id for update of e;
++  end if;
++  if tg_op='DELETE' then return old; end if;
++  return new;
++end
++$$;
++create trigger ed_travar_rollout before insert or update or delete on ed_privado.rollout
++  for each row execute function ed_privado.travar_rollout();
++create trigger ed_invalidar_rollout after insert or update or delete on ed_privado.rollout
++  for each row execute function ed_privado.invalidar_projecao();
++
++create or replace function ed_privado.flag_ativa(p_empresa uuid,p_flag text)
++returns boolean language sql stable set search_path = '' as $$
++  select coalesce((
++    select case p_flag when 'ed_ca' then r.ed_ca when 'ed_cg' then r.ed_cg
++      when 'ed_agenda' then r.ed_agenda when 'ed_publica' then r.ed_publica
++      when 'ed_co_canonico' then r.ed_co_canonico when 'ed_redirect_legado' then r.ed_redirect_legado
++      when 'ed_pwa' then r.ed_pwa else false end
++    from ed_privado.rollout r
++    where r.empresa_id=p_empresa or r.cidade_id=(
++      select cidade_id from ed_privado.estabelecimentos where empresa_id=p_empresa)
++    order by (r.empresa_id is not null) desc limit 1
++  ),false);
++$$;
++
++revoke all on all functions in schema ed_privado from public,anon,authenticated,service_role;
++commit;
+diff --git a/tests/estacao-delivery-fase1-concorrencia.sql b/tests/estacao-delivery-fase1-concorrencia.sql
+new file mode 100644
+index 0000000..f8476f7
+--- /dev/null
++++ b/tests/estacao-delivery-fase1-concorrencia.sql
+@@ -0,0 +1,27 @@
++\set ON_ERROR_STOP on
++set statement_timeout='14s';
++set role authenticated;
++select set_config('request.jwt.claims', jsonb_build_object('sub',ed_teste.id(1),'aal','aal2')::text,false) is not null;
++\if :{?sessao_A}
++begin;
++select 'A backend=' || pg_backend_pid();
++select public.ed_ca_aprovar_ficha(ed_teste.id(11),2,1,ed_teste.id(65));
++select pg_sleep(3);
++commit;
++\echo PASS sessão A publicou a revisão 2 e liberou a trava
++\else
++select pg_sleep(1);
++select 'B backend=' || pg_backend_pid();
++do $$
++begin
++  begin
++    perform public.ed_ca_aprovar_ficha(ed_teste.id(11),3,1,ed_teste.id(66));
++    raise exception 'Segunda aprovação ignorou CAS';
++  exception when unique_violation then
++    if sqlerrm <> 'Publicação ou vínculo mudou' then raise; end if;
++  end;
++end
++$$;
++\echo PASS sessão B rejeitou aprovação concorrente com revisão anterior
++\endif
++reset role;
+diff --git a/tests/estacao-delivery-fase1.ps1 b/tests/estacao-delivery-fase1.ps1
+new file mode 100644
+index 0000000..7c7ca1a
+--- /dev/null
++++ b/tests/estacao-delivery-fase1.ps1
+@@ -0,0 +1,104 @@
++param([int]$Porta = 55648)
++
++$ErrorActionPreference = 'Stop'
++$checkout = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
++$gitDir = git -C $checkout rev-parse --path-format=absolute --git-common-dir
++if ($LASTEXITCODE -ne 0) { throw 'Raiz Git indisponível' }
++$projeto = Split-Path $gitDir
++$historico = Join-Path $projeto '_arquivo_morto/painel-evidencia-historico'
++$evidencia = Join-Path $historico 'vitrine-estacao-delivery/FASE1-BANCO'
++$pg = Join-Path $projeto '_arquivo_morto/painel-ferramentas/postgresql-homologacao-17.12/pgsql/bin'
++$run = Join-Path $evidencia ('pg-temporario-' + [guid]::NewGuid().ToString('N'))
++$cluster = Join-Path $run 'cluster'
++$cred = Join-Path $run 'pw'
++$stdout = Join-Path $evidencia 'TESTES.txt'
++$ledger = Join-Path $evidencia 'LEDGER-LOCAL.txt'
++$utf8 = [Text.UTF8Encoding]::new($false)
++
++foreach ($n in @('PGSERVICE','PGSERVICEFILE','PGHOSTADDR','PGOPTIONS','PGSSLCERT','PGSSLKEY')) {
++  Remove-Item -LiteralPath "Env:$n" -ErrorAction SilentlyContinue
++}
++$env:PGCLIENTENCODING = 'UTF8'
++$env:PGCONNECT_TIMEOUT = '4'
++$env:PGSSLMODE = 'disable'
++$env:PGPASSWORD = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
++$argsSql = @('-X','-q','-v','ON_ERROR_STOP=1','-h','127.0.0.1','-p',"$Porta",'-U','ed_teste','-d','postgres')
++
++function Log([string]$Linha) {
++  [IO.File]::AppendAllText($stdout, $Linha + [Environment]::NewLine, $utf8)
++  Write-Output $Linha
++}
++function Sql([string[]]$Parametros) {
++  $resp = & (Join-Path $pg 'psql.exe') @argsSql @Parametros 2>&1
++  $codigo = $LASTEXITCODE
++  if ($resp) { Log ($resp -join [Environment]::NewLine) }
++  if ($codigo -ne 0) { throw "SQL local falhou: $($Parametros[-1])" }
++}
++
++if (Get-NetTCPConnection -LocalPort $Porta -State Listen -ErrorAction SilentlyContinue) {
++  throw "Porta local $Porta já ocupada"
++}
++New-Item -ItemType Directory -Path $run | Out-Null
++[IO.File]::WriteAllText($stdout,'',$utf8)
++[IO.File]::WriteAllText($ledger,'',$utf8)
++try {
++  [IO.File]::WriteAllText($cred,$env:PGPASSWORD+[Environment]::NewLine,$utf8)
++  $init = & (Join-Path $pg 'initdb.exe') -D $cluster -U ed_teste -A scram-sha-256 --pwfile=$cred --no-locale --no-sync -E UTF8 2>&1
++  if ($LASTEXITCODE -ne 0) { throw ($init -join ' ') }
++  Remove-Item -LiteralPath $cred
++  [IO.File]::AppendAllLines((Join-Path $cluster 'postgresql.conf'),
++    [string[]]@("listen_addresses = '127.0.0.1'","port = $Porta","shared_buffers = '32MB'","max_connections = 12","fsync = off"),$utf8)
++  $inicio = Start-Process -FilePath (Join-Path $pg 'pg_ctl.exe') -ArgumentList @(
++    '-D',('"' + $cluster + '"'),'-l',('"' + (Join-Path $run 'servidor.log') + '"'),'-w','-t','40','start'
++  ) -RedirectStandardOutput (Join-Path $run 'startup.txt') -RedirectStandardError (Join-Path $run 'startup-erro.txt') -PassThru -WindowStyle Hidden
++  if (-not $inicio.WaitForExit(45000) -or $inicio.ExitCode -ne 0) {
++    throw (Get-Content -LiteralPath (Join-Path $run 'startup-erro.txt') -Raw)
++  }
++  Sql @('-Atc','select version(),inet_server_addr(),inet_server_port();')
++  Sql @('-f',(Join-Path $historico 'homologacao-local-stack/auth-fixture.sql'))
++  $migrations = @(Get-ChildItem (Join-Path $checkout 'supabase/migrations') -Filter '*.sql' | Sort-Object Name)
++  $base = @($migrations | Where-Object Name -lt '20261203103001')
++  $ed = @($migrations | Where-Object Name -match '^2026120310300[1-9]_ed_')
++  if ($ed.Count -ne 9) { throw "Migrations da ED encontradas: $($ed.Count)" }
++  $arquivos = @{ base = $base; ed = $ed }
++  $suite = Join-Path $PSScriptRoot 'estacao-delivery-fase1.sql'
++  foreach ($fase in @('base','ed')) {
++    $replay = Join-Path $run "$fase.sql"
++    $linhas = foreach ($m in $arquivos[$fase]) {
++      "\i '$($m.FullName.Replace('\','/'))'"
++      "\echo APLICADA $fase $((Get-FileHash -LiteralPath $m.FullName).Hash.ToLowerInvariant()) $($m.Name)"
++    }
++    [IO.File]::WriteAllLines($replay,[string[]]$linhas,$utf8)
++    try { Sql @('-f',$replay) } finally {
++      Get-Content -LiteralPath $stdout -Encoding utf8 | Where-Object { $_ -like 'APLICADA *' } |
++        Set-Content -LiteralPath $ledger -Encoding utf8
++    }
++    Sql @('-v',('fase_base=' + ($fase -eq 'base').ToString().ToLowerInvariant()),'-f',$suite)
++  }
++  $sessao = Join-Path $PSScriptRoot 'estacao-delivery-fase1-concorrencia.sql'
++  $sessoes = foreach($papel in @('A','B')) {
++    $argumentos = $argsSql + @('-At','-v',"sessao_$papel=true",'-f',('"' + $sessao + '"'))
++    $saida = Join-Path $run "$papel.txt"
++    $erros = Join-Path $run "$papel.err"
++    Start-Process -FilePath (Join-Path $pg 'psql.exe') -ArgumentList $argumentos -PassThru -WindowStyle Hidden -RedirectStandardOutput $saida -RedirectStandardError $erros
++  }
++  foreach($p in $sessoes) {
++    if (-not $p.WaitForExit(22000)) { throw 'Timeout nas duas sessões' }
++    if ($p.ExitCode -ne 0) {
++      throw ((Get-Content -LiteralPath (Join-Path $run 'A.err'),(Join-Path $run 'B.err')) -join ' ')
++    }
++  }
++  foreach($papel in @('A','B')) { Log ((Get-Content -LiteralPath (Join-Path $run "$papel.txt") -Encoding utf8) -join ' ') }
++  Log 'RESULTADO=SUCESSO'
++} finally {
++  if (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid')) {
++    $stop = & (Join-Path $pg 'pg_ctl.exe') -D $cluster -w -t 60 -m fast stop 2>&1
++    if ($LASTEXITCODE -ne 0) { throw ($stop -join ' ') }
++  }
++  Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
++  $parent = (Resolve-Path -LiteralPath $evidencia).Path
++  $resolved = (Resolve-Path -LiteralPath $run).Path
++  if ((Split-Path $resolved) -eq $parent -and (Split-Path -Leaf $resolved) -match '^pg-temporario-[0-9a-f]{32}$') {
++    Remove-Item -LiteralPath $resolved -Recurse -Force
++  }
++}
+diff --git a/tests/estacao-delivery-fase1.sql b/tests/estacao-delivery-fase1.sql
+new file mode 100644
+index 0000000..38e033d
+--- /dev/null
++++ b/tests/estacao-delivery-fase1.sql
+@@ -0,0 +1,227 @@
++\set ON_ERROR_STOP on
++set client_min_messages = warning;
++create function pg_temp.ok(condicao boolean, caso text) returns text language plpgsql as $$
++begin
++  if condicao is distinct from true then raise exception 'FALHOU: %',caso; end if;
++  return 'PASS ' || caso;
++end
++$$;
++
++\if :fase_base
++create schema ed_teste;
++create function ed_teste.id(n int) returns uuid language sql immutable as $$
++  select ('00000000-0000-0000-0000-' || lpad(n::text,12,'0'))::uuid
++$$;
++grant usage on schema ed_teste to anon,authenticated,service_role;
++insert into auth.users(id) select ed_teste.id(n) from unnest(array[1,2,3]) n;
++insert into painel_privado.vinculos_centrais values(ed_teste.id(1),'central');
++insert into public.empresas(id,nome,cardapio_slug) values
++  (ed_teste.id(11),'Loja fictícia A','ed-ficticia-a'),(ed_teste.id(12),'Loja fictícia B','ed-ficticia-b');
++insert into public.membros values(ed_teste.id(11),ed_teste.id(2),'gestor'),
++  (ed_teste.id(12),ed_teste.id(3),'gestor');
++insert into public.produtos(id,empresa_id,codigo,nome,preco_centavos,ativo,visivel_cardapio) values
++  (ed_teste.id(31),ed_teste.id(11),'A1','Produto fictício A',1200,true,true),
++  (ed_teste.id(32),ed_teste.id(12),'B1','Produto fictício B',1400,true,true);
++create function ed_teste.carrinho(n int) returns jsonb language sql immutable as $$
++  select jsonb_build_array(jsonb_build_object('produto_id',ed_teste.id(n),'quantidade',1))
++$$;
++set role anon;
++select pg_temp.ok(public.enviar_pedido('ed-ficticia-a',ed_teste.id(51),'Pessoa fictícia',null,ed_teste.carrinho(31))
++  = ed_teste.id(51),'RPC de pedido na base anterior à ED');
++reset role;
++create table ed_teste.estado as select
++  public.ver_cardapio('ed-ficticia-a')::jsonb catalogo,
++  public.acompanhar_pedido('ed-ficticia-a',ed_teste.id(51))::jsonb acompanhamento;
++\else
++
++select pg_temp.ok(not exists (select 1 from ed_privado.rollout)
++  and not ed_privado.flag_ativa(ed_teste.id(11),'ed_agenda'),'ausente equivale a falso');
++select pg_temp.ok(not has_schema_privilege('anon','ed_privado','USAGE')
++  and not has_schema_privilege('authenticated','ed_privado','USAGE')
++  and not has_schema_privilege('service_role','ed_privado','USAGE')
++  and not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
++    where n.nspname='ed_privado' and c.relkind='r' and not c.relrowsecurity),'RLS e isolamento do esquema');
++set role anon;
++do $$ begin
++  begin perform id from ed_privado.cidades; raise exception 'anon leu o esquema';
++  exception when insufficient_privilege then null; end;
++  begin perform public.ed_servico_diretorio('ed-a',24); raise exception 'anon executou projeção privada';
++  exception when insufficient_privilege then null; end;
++end $$;
++select pg_temp.ok(public.enviar_pedido('ed-ficticia-b',ed_teste.id(52),'Pessoa fictícia',null,ed_teste.carrinho(32))
++  = ed_teste.id(52),'flag ausente preserva criação no CO');
++reset role;
++select pg_temp.ok(catalogo=public.ver_cardapio('ed-ficticia-a')::jsonb
++  and acompanhamento=public.acompanhar_pedido('ed-ficticia-a',ed_teste.id(51))::jsonb,
++  'paridade exata de catálogo e acompanhamento com a base') from ed_teste.estado;
++
++insert into ed_privado.cidades(id,municipio_ibge,uf,nome_exibicao,estado) values
++  (ed_teste.id(21),5222005,'GO','Cidade fictícia A','habilitada'),
++  (ed_teste.id(22),5220603,'GO','Cidade fictícia B','habilitada');
++insert into ed_privado.aliases_cidade(alias,cidade_id,estado) values
++  ('ed-a',ed_teste.id(21),'canonico'),('ed-b',ed_teste.id(22),'canonico');
++do $$ begin
++  begin insert into ed_privado.aliases_cidade(alias,cidade_id,estado) values('ed-a',ed_teste.id(22),'legado');
++    raise exception 'Alias duplicado aceito'; exception when unique_violation then null; end;
++  begin insert into ed_privado.aliases_cidade(alias,cidade_id,estado) values('ed-c',ed_teste.id(22),'canonico');
++    raise exception 'Segundo alias canônico aceito'; exception when unique_violation then null; end;
++  begin insert into ed_privado.aliases_cidade(alias,cidade_id,estado) values('ED-Á',ed_teste.id(22),'legado');
++    raise exception 'Alias inválido aceito'; exception when check_violation then null; end;
++  begin update ed_privado.aliases_cidade set cidade_id=ed_teste.id(22) where alias='ed-a';
++    raise exception 'Alias transferido'; exception when check_violation then null; end;
++end $$;
++\echo PASS alias duplicado, segundo canonico, ASCII e identidade
++insert into ed_privado.estabelecimentos(empresa_id,cidade_id,slug_publico) values
++  (ed_teste.id(11),ed_teste.id(21),'loja'),(ed_teste.id(12),ed_teste.id(22),'loja');
++do $$ begin
++  begin update ed_privado.estabelecimentos set cidade_id=ed_teste.id(21) where empresa_id=ed_teste.id(12);
++    raise exception 'Rota duplicada aceita'; exception when unique_violation then null; end;
++end $$;
++update ed_privado.estabelecimentos set slug_publico='loja-nova' where empresa_id=ed_teste.id(11);
++select pg_temp.ok(exists(select 1 from ed_privado.rotas_legadas where cidade_id=ed_teste.id(21)
++  and slug_publico='loja' and empresa_id=ed_teste.id(11)),'rota antiga reservada no mesmo corte');
++do $$ begin
++  begin update ed_privado.estabelecimentos set cidade_id=ed_teste.id(21) where empresa_id=ed_teste.id(12);
++    raise exception 'Rota histórica reatribuída'; exception when unique_violation then null; end;
++end $$;
++
++insert into ed_privado.rollout(empresa_id,ed_ca,ed_publica) values
++  (ed_teste.id(11),true,true),(ed_teste.id(12),true,true);
++insert into ed_privado.midias(empresa_id,chave,objeto_privado,mime,verificada_em) values
++  (ed_teste.id(12),repeat('b',32),ed_teste.id(12)::text||'/'||repeat('b',32)||'.png','image/png',clock_timestamp());
++do $$ begin
++  begin insert into ed_privado.fichas_revisoes(empresa_id,revisao,revisao_vinculo,autor_id,nome,segmento,foto_chave)
++    values(ed_teste.id(11),1,2,ed_teste.id(2),'A','Café',repeat('b',32));
++    raise exception 'Mídia de outra empresa aceita'; exception when foreign_key_violation then null; end;
++end $$;
++insert into ed_privado.fichas_revisoes(empresa_id,revisao,revisao_vinculo,autor_id,nome,segmento,foto_chave) values
++  (ed_teste.id(11),1,2,ed_teste.id(2),'Loja A','Café',null),
++  (ed_teste.id(12),1,1,ed_teste.id(3),'Loja B','Padaria',repeat('b',32));
++update ed_privado.fichas_revisoes set estado='enviada';
++do $$ begin
++  begin update ed_privado.fichas_revisoes set nome='alteração' where empresa_id=ed_teste.id(11);
++    raise exception 'Ficha enviada foi editada'; exception when check_violation then null; end;
++end $$;
++set role authenticated;
++select set_config('request.jwt.claims',jsonb_build_object('sub',ed_teste.id(2),'aal','aal2')::text,false) is not null;
++do $$ begin
++  begin perform public.ed_ca_emitir_preview(ed_teste.id(12),1);
++    raise exception 'Gestor abriu prévia alheia'; exception when insufficient_privilege then null; end;
++end $$;
++select set_config('request.jwt.claims',jsonb_build_object('sub',ed_teste.id(1),'aal','aal2')::text,false) is not null;
++do $$
++declare t text;
++begin
++  t:=public.ed_ca_emitir_preview(ed_teste.id(11),1);
++  if length(t)<>64 or public.ed_ca_ler_preview(t)->>'nome'<>'Loja A' then raise exception 'Prévia inválida'; end if;
++  perform public.ed_ca_emitir_preview(ed_teste.id(11),1);
++  begin perform public.ed_ca_ler_preview(t); raise exception 'Prévia revogada lida';
++    exception when no_data_found then null; end;
++end $$;
++select pg_temp.ok(public.ed_ca_aprovar_ficha(ed_teste.id(11),1,0,ed_teste.id(61))=1
++  and public.ed_ca_aprovar_ficha(ed_teste.id(11),1,0,ed_teste.id(61))=1,'aprovação CAS e replay');
++select pg_temp.ok(public.ed_ca_aprovar_ficha(ed_teste.id(12),1,0,ed_teste.id(62))=1,'aprovação da segunda loja');
++do $$ begin
++  begin perform public.ed_ca_configurar_retirada(ed_teste.id(11),0,true,null,ed_teste.id(63));
++    raise exception 'Retirada sem endereço aceita'; exception when invalid_parameter_value then null; end;
++end $$;
++select pg_temp.ok((public.ed_ca_configurar_retirada(ed_teste.id(11),0,true,'Rua Fictícia 42',ed_teste.id(64))->>'habilitada')::boolean,
++  'CA habilita retirada com endereço validado');
++select pg_temp.ok((public.ed_ca_configurar_retirada(ed_teste.id(11),0,true,'Rua Fictícia 42',ed_teste.id(64))->>'revisao')::int=1,'replay de configuração de retirada');
++reset role;
++select pg_temp.ok(not exists(select 1 from ed_privado.retirada where empresa_id=ed_teste.id(12))
++  and (select count(*)=1 from painel_privado.auditoria where acao='ed.retirada.configurar'),
++  'retirada isolada por empresa e mudança auditada uma vez');
++set role service_role;
++select pg_temp.ok((select count(*)=1 and min(nome)='Loja A' from public.ed_servico_diretorio('ed-a',24))
++  and (select count(*)=1 and min(nome)='Loja B' from public.ed_servico_diretorio('ed-b',24)),
++  'projeção de duas empresas isolada por cidade');
++select pg_temp.ok((select array(select jsonb_object_keys(to_jsonb(d)) order by 1) =
++  array['alias','caminho','cidade','compartilhar','estado','foto','logo','nome','revisao','segmento','uf']
++  from public.ed_servico_diretorio('ed-a',24) d),'whitelist da projeção sem UUID, endereço e contatos');
++select pg_temp.ok(public.ed_servico_contar('ed-a','visita_cidade',null,null)
++  and public.ed_servico_contar('ed-a','clique_co','/loja-nova','vitrine')
++  and public.ed_servico_contar('ed-a','clique_co','/loja-nova','direto'),'contador por tipo e origem');
++select public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(11),'vitrine','ed-a');
++select public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(11),'vitrine','ed-a');
++select public.ed_servico_atribuir_pedido(ed_teste.id(52),ed_teste.id(12),'direto',null);
++do $$ begin
++  begin perform public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(12),'direto',null);
++    raise exception 'Pedido atribuído ao tenant errado'; exception when no_data_found then null; end;
++  begin perform public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(11),'direto',null);
++    raise exception 'Origem reescrita'; exception when unique_violation then null; end;
++end $$;
++reset role;
++select pg_temp.ok((select count(*)=3 from ed_privado.metricas_diarias)
++  and (select count(*)=2 from ed_privado.origens_pedido),'origem privada, vinculada e idempotente');
++
++insert into ed_privado.agendas(empresa_id,fuso,autor_id) values(ed_teste.id(11),'America/Sao_Paulo',ed_teste.id(2));
++insert into ed_privado.turnos values(ed_teste.id(11),1,1,540,720),(ed_teste.id(11),1,2,1320,1560);
++do $$ begin
++  begin insert into ed_privado.turnos values(ed_teste.id(11),1,3,730,800);
++    raise exception 'Terceiro turno aceito'; exception when check_violation then null; end;
++  begin insert into ed_privado.turnos values(ed_teste.id(11),2,1,60,180);
++    raise exception 'Turnos sobrepostos na virada'; exception when check_violation then null; end;
++end $$;
++select pg_temp.ok(ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-08 01:59:59-03')='aberta'
++  and ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-08 02:00:00-03')='fora_do_horario'
++  and ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-07 12:00:00-03')='fora_do_horario',
++  'dois turnos, virada civil e fim exclusivo');
++insert into ed_privado.excecoes_agenda(empresa_id,data_local,tipo,autor_id,motivo)
++  values(ed_teste.id(11),'2026-12-08','fechada',ed_teste.id(1),'Feriado fictício');
++select pg_temp.ok(ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-08 00:00:00-03')='fora_do_horario',
++  'exceção de data corta turno anterior');
++update ed_privado.rollout set ed_agenda=true where empresa_id=ed_teste.id(11);
++insert into ed_privado.comandos_agenda values
++  (ed_teste.id(11),'CG','ABERTO',tstzrange(clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour'),ed_teste.id(2),'Abertura fictícia'),
++  (ed_teste.id(11),'CA','FECHADO',tstzrange(clock_timestamp()-interval '1 minute',clock_timestamp()+interval '1 hour'),ed_teste.id(1),'Pausa fictícia');
++
++set role anon;
++do $$ begin
++  begin perform public.enviar_pedido('ed-ficticia-a',ed_teste.id(53),'Pessoa fictícia',null,ed_teste.carrinho(31));
++    raise exception 'Pedido novo aceito durante pausa';
++  exception when raise_exception then if sqlerrm<>'pausa' then raise; end if; end;
++end $$;
++select pg_temp.ok(public.enviar_pedido('ed-ficticia-a',ed_teste.id(51),'Pessoa fictícia',null,ed_teste.carrinho(31))
++  =ed_teste.id(51),'replay da primeira empresa após fechamento');
++select pg_temp.ok(public.enviar_pedido('ed-ficticia-b',ed_teste.id(54),'Pessoa fictícia',null,ed_teste.carrinho(32))
++  =ed_teste.id(54),'pausa de A não interfere na segunda empresa');
++reset role;
++select pg_temp.ok(not exists(select 1 from public.pedidos_online where id=ed_teste.id(53))
++  and (select count(*)=1 from public.pedidos_online where id=ed_teste.id(51)),
++  'bloqueio sem efeitos e replay sem duplicação');
++insert into painel_privado.central_suspensoes values(ed_teste.id(11),'suspensa',1);
++select pg_temp.ok(not exists(select 1 from public.ed_servico_diretorio('ed-a',24))
++  and exists(select 1 from public.ed_servico_diretorio('ed-b',24)),'suspensão remove apenas a loja afetada');
++set role anon;
++do $$ begin
++  begin perform public.enviar_pedido('ed-ficticia-a',ed_teste.id(55),'Pessoa fictícia',null,ed_teste.carrinho(31));
++    raise exception 'Pedido novo aceito durante suspensão';
++  exception when sqlstate 'P0751' then null; end;
++end $$;
++select pg_temp.ok(public.acompanhar_pedido('ed-ficticia-a',ed_teste.id(51)) is not null,'acompanhamento após suspensão');
++reset role;
++delete from painel_privado.central_suspensoes where empresa_id=ed_teste.id(11);
++update ed_privado.rollout set ed_agenda=false where empresa_id=ed_teste.id(11);
++set role anon;
++select pg_temp.ok(public.enviar_pedido('ed-ficticia-a',ed_teste.id(56),'Pessoa fictícia',null,ed_teste.carrinho(31))
++  =ed_teste.id(56),'rollback da flag restaura admissão do legado');
++reset role;
++
++insert into ed_privado.fichas_revisoes(empresa_id,revisao,revisao_vinculo,autor_id,nome,segmento)
++  values(ed_teste.id(11),2,2,ed_teste.id(2),'Loja A2','Café'),(ed_teste.id(11),3,2,ed_teste.id(2),'Loja A3','Café');
++update ed_privado.fichas_revisoes set estado='enviada' where empresa_id=ed_teste.id(11) and revisao in (2,3);
++update ed_privado.rollout set ed_cg=true where empresa_id in (ed_teste.id(11),ed_teste.id(12));
++set role authenticated;
++select set_config('request.jwt.claims',jsonb_build_object('sub',ed_teste.id(3),'aal','aal2')::text,false) is not null;
++select pg_temp.ok(public.ed_salvar_agenda(ed_teste.id(12),0,'UTC',null,'[]',false,ed_teste.id(71))=1,
++  'gestor salva agenda apenas do próprio estabelecimento');
++do $$ begin
++  begin perform public.ed_salvar_agenda(ed_teste.id(11),0,'UTC',null,'[]',false,ed_teste.id(72));
++    raise exception 'Gestor reescreveu agenda alheia'; exception when insufficient_privilege then null; end;
++  begin perform public.ed_salvar_agenda(ed_teste.id(12),0,'UTC',null,'[]',false,ed_teste.id(73));
++    raise exception 'Versão stale reescreveu agenda'; exception when unique_violation then null; end;
++end $$;
++reset role;
++
++\endif

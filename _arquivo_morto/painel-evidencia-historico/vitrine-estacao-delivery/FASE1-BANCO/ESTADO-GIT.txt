@@ -1,0 +1,187 @@
+Novo_Ecosistema · 0cbd49379e693e1e1c8b349ce1009f39b6d4b441 · 0	0
+## main...origin/main
+Worktree de implementação
+## codex/estacao-delivery-fase1-banco
+?? supabase/migrations/20261203103001_ed_cidades.sql
+?? supabase/migrations/20261203103002_ed_estabelecimentos.sql
+?? supabase/migrations/20261203103003_ed_fichas.sql
+?? supabase/migrations/20261203103004_ed_autorizacao.sql
+?? supabase/migrations/20261203103005_ed_agenda.sql
+?? supabase/migrations/20261203103006_ed_admissao.sql
+?? supabase/migrations/20261203103007_ed_projecao.sql
+?? supabase/migrations/20261203103008_ed_metricas.sql
+?? supabase/migrations/20261203103009_ed_rollout.sql
+?? tests/estacao-delivery-fase1-concorrencia.sql
+?? tests/estacao-delivery-fase1.ps1
+?? tests/estacao-delivery-fase1.sql
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/main
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/aceite-entry-limit
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/aceite-entry-limit
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-1a
+HEAD 1a5fc3a0e8beb56dab4f6da3694d9f20134a9aba
+branch refs/heads/codex/admin-central-1a
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-2
+HEAD 047fd7b6cc2513df66cffdae045be5d3e52c176e
+branch refs/heads/codex/admin-central-2
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/cardapio-adicionais
+HEAD 392d93cd222a69b554c025158e84e1022e6394c5
+branch refs/heads/codex/cardapio-adicionais
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/confirmacao-recuperacao-email
+HEAD 5a4e6a125ffb7e37654f1475729f97f04fe339c3
+branch refs/heads/codex/confirmacao-recuperacao-email
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/design-painel
+HEAD bcec81ae57dc2966661d0b413402399339da2af2
+branch refs/heads/codex/design-painel
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-numeracao
+HEAD e11034d9e6ea4828d5cdf0e039831861d2c79011
+branch refs/heads/codex/entrega-numeracao
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase1-banco
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/estacao-delivery-fase1-banco
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fix-limite-funcoes-4a
+HEAD 40ba583744b7c8cb6a68e505c718674b7bc0e526
+branch refs/heads/codex/fix-limite-funcoes-4a
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fixture-painel-central-1b
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/fixture-painel-central-1b
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2
+HEAD d7cd60547508c8127009e832f9d4203fbbd55957
+branch refs/heads/codex/governanca-lote-2
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/impressao-kds
+HEAD 738afd1d58e41b2e02ce3b6aa3da76212fbfcff7
+branch refs/heads/codex/impressao-kds
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase1
+HEAD f165944a00fcb27ce0013cfef67fb598bf098c40
+detached
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase2
+HEAD 7d09d3912e28606282bf618e35ce608cd9e2d180
+detached
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-6x-pos-pagamento
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-cartao-6x-pos-pagamento
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-contrato-orders
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-cartao-contrato-orders
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-apro
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-pix-apro
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-piloto
+HEAD 0cbd49379e693e1e1c8b349ce1009f39b6d4b441
+branch refs/heads/codex/licenca-pix-piloto
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenciamento-documento-fiscal
+HEAD 93f42a63ed25cbb0af45f5e887af3aba0a24b1d2
+branch refs/heads/codex/licenciamento-documento-fiscal
+REMO · ad6b49ce81b783c5b7571a046a9a074173d2f010 · 0	0
+## main...origin/main
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/REMO
+HEAD ad6b49ce81b783c5b7571a046a9a074173d2f010
+branch refs/heads/main
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/correcao-remo-prerollout
+HEAD 2b0f38897ee8f47b86186ef12a801349cb691790
+branch refs/heads/codex/correcao-remo-prerollout
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-sem-cobranca-remo
+HEAD df3a625b58384ef5ed45909202362e422deb8e0d
+branch refs/heads/codex/entrega-sem-cobranca-remo
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador
+HEAD 3dcdedf172eeb456d4f33bf4e01ba9ba97a5368c
+branch refs/heads/codex/fcm-entregador
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador-fixes
+HEAD fd2c2c6c5a58f3804f773f458af043fc629621a2
+branch refs/heads/codex/fcm-entregador-fixes
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2-remo
+HEAD c17ecb010a56d49e5dde6a17fbc9ace0bdb20063
+branch refs/heads/codex/governanca-lote-2
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/login-multiloja-fase3-remo
+HEAD e11785d40be71aaf8bf9715fcd6862b6cea709fb
+branch refs/heads/codex/login-multiloja-fase3-remo
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/portal-pwa
+HEAD 9c8b0333c76a3048bf409fa8e48e8478d599c7cf
+branch refs/heads/codex/portal-pwa
+
+worktree C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/remo-numero-pedido
+HEAD 146bb276e13631f56776f5f16e6a242f79c6dea5
+branch refs/heads/codex/numero-pedido-loja
+Contagem de entradas em api: 12 (delta 0)
+Linhas · SHA-256 · Arquivo
+62 39924dcff3453d57393bb0e2d4ec0b39a8832934fcdf08120aa16e1ff600e004 supabase/migrations/20261203103001_ed_cidades.sql
+97 c6c5d8e7813d3e48c408480c78e0886e8484210eaffe89bf1fe0009ab10f1aa9 supabase/migrations/20261203103002_ed_estabelecimentos.sql
+123 d4f606fc3f6d4dc9ca878384e13074f517985d372818192b4479f5fef4e37354 supabase/migrations/20261203103003_ed_fichas.sql
+154 5544ada0219d6fcee90cefe4f31bb2896bf6bb2171b28b614a90bfb3850c54f5 supabase/migrations/20261203103004_ed_autorizacao.sql
+205 58b64947c40eb6184e59fc18685ec407d58521a5f1a1fb33de8702038b85ed83 supabase/migrations/20261203103005_ed_agenda.sql
+33 47dbca1026e01bdbd84baa3b4b39c4c3d0287163146cae55da19fe47b2c51668 supabase/migrations/20261203103006_ed_admissao.sql
+97 323b3daeb40c1e8d536d1be9e0fb4cb0c04241d8bf9ce16dd85da78a42ea94e2 supabase/migrations/20261203103007_ed_projecao.sql
+110 5e5957bd27e16065369b4642cb3d59c91e76d05aa3481f6da09dce2e549e8658 supabase/migrations/20261203103008_ed_metricas.sql
+61 caae2725494bdce713763b625e9176d382d90718dac16a84dba2c38cfec89753 supabase/migrations/20261203103009_ed_rollout.sql
+27 efbfde915321ea196d96775b464da0915ced1b1b62cf2632f2d73e335c067f36 tests/estacao-delivery-fase1-concorrencia.sql
+104 03b8ef452b36c021d39b223b037b4acd037239c7f1f05058fbcd243f1b134fa4 tests/estacao-delivery-fase1.ps1
+227 c822813605d2127df9cf39e249ea1c7321c33f744c6a7fb7f46a406e052cf23d tests/estacao-delivery-fase1.sql
+git grep · consumidores existentes
+cardapio/dados/pedidos.mjs:3:export const consultarCardapio = dados => executar("ver_cardapio", dados);
+cardapio/dados/pedidos.mjs:4:export const consultarPedido = dados => executar("acompanhar_pedido", dados);
+cardapio/dados/pedidos.mjs:7:export const enviarPedido = dados => executar("enviar_pedido", dados);
+lib/reserva-pedido-mp.mjs:12:  const reserva = await banco("servico_mp_reserva_pedido", {
+git grep · consumidores SQL de teste
+tests/estacao-delivery-fase1-concorrencia.sql:8:select public.ed_ca_aprovar_ficha(ed_teste.id(11),2,1,ed_teste.id(65));
+tests/estacao-delivery-fase1-concorrencia.sql:18:    perform public.ed_ca_aprovar_ficha(ed_teste.id(11),3,1,ed_teste.id(66));
+tests/estacao-delivery-fase1.sql:38:  and not ed_privado.flag_ativa(ed_teste.id(11),'ed_agenda'),'ausente equivale a falso');
+tests/estacao-delivery-fase1.sql:48:  begin perform public.ed_servico_diretorio('ed-a',24); raise exception 'anon executou projeção privada';
+tests/estacao-delivery-fase1.sql:108:  begin perform public.ed_ca_emitir_preview(ed_teste.id(12),1);
+tests/estacao-delivery-fase1.sql:115:  t:=public.ed_ca_emitir_preview(ed_teste.id(11),1);
+tests/estacao-delivery-fase1.sql:116:  if length(t)<>64 or public.ed_ca_ler_preview(t)->>'nome'<>'Loja A' then raise exception 'Prévia inválida'; end if;
+tests/estacao-delivery-fase1.sql:117:  perform public.ed_ca_emitir_preview(ed_teste.id(11),1);
+tests/estacao-delivery-fase1.sql:118:  begin perform public.ed_ca_ler_preview(t); raise exception 'Prévia revogada lida';
+tests/estacao-delivery-fase1.sql:121:select pg_temp.ok(public.ed_ca_aprovar_ficha(ed_teste.id(11),1,0,ed_teste.id(61))=1
+tests/estacao-delivery-fase1.sql:122:  and public.ed_ca_aprovar_ficha(ed_teste.id(11),1,0,ed_teste.id(61))=1,'aprovação CAS e replay');
+tests/estacao-delivery-fase1.sql:123:select pg_temp.ok(public.ed_ca_aprovar_ficha(ed_teste.id(12),1,0,ed_teste.id(62))=1,'aprovação da segunda loja');
+tests/estacao-delivery-fase1.sql:125:  begin perform public.ed_ca_configurar_retirada(ed_teste.id(11),0,true,null,ed_teste.id(63));
+tests/estacao-delivery-fase1.sql:128:select pg_temp.ok((public.ed_ca_configurar_retirada(ed_teste.id(11),0,true,'Rua Fictícia 42',ed_teste.id(64))->>'habilitada')::boolean,
+tests/estacao-delivery-fase1.sql:130:select pg_temp.ok((public.ed_ca_configurar_retirada(ed_teste.id(11),0,true,'Rua Fictícia 42',ed_teste.id(64))->>'revisao')::int=1,'replay de configuração de retirada');
+tests/estacao-delivery-fase1.sql:136:select pg_temp.ok((select count(*)=1 and min(nome)='Loja A' from public.ed_servico_diretorio('ed-a',24))
+tests/estacao-delivery-fase1.sql:137:  and (select count(*)=1 and min(nome)='Loja B' from public.ed_servico_diretorio('ed-b',24)),
+tests/estacao-delivery-fase1.sql:141:  from public.ed_servico_diretorio('ed-a',24) d),'whitelist da projeção sem UUID, endereço e contatos');
+tests/estacao-delivery-fase1.sql:142:select pg_temp.ok(public.ed_servico_contar('ed-a','visita_cidade',null,null)
+tests/estacao-delivery-fase1.sql:143:  and public.ed_servico_contar('ed-a','clique_co','/loja-nova','vitrine')
+tests/estacao-delivery-fase1.sql:144:  and public.ed_servico_contar('ed-a','clique_co','/loja-nova','direto'),'contador por tipo e origem');
+tests/estacao-delivery-fase1.sql:145:select public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(11),'vitrine','ed-a');
+tests/estacao-delivery-fase1.sql:146:select public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(11),'vitrine','ed-a');
+tests/estacao-delivery-fase1.sql:147:select public.ed_servico_atribuir_pedido(ed_teste.id(52),ed_teste.id(12),'direto',null);
+tests/estacao-delivery-fase1.sql:149:  begin perform public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(12),'direto',null);
+tests/estacao-delivery-fase1.sql:151:  begin perform public.ed_servico_atribuir_pedido(ed_teste.id(51),ed_teste.id(11),'direto',null);
+tests/estacao-delivery-fase1.sql:166:select pg_temp.ok(ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-08 01:59:59-03')='aberta'
+tests/estacao-delivery-fase1.sql:167:  and ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-08 02:00:00-03')='fora_do_horario'
+tests/estacao-delivery-fase1.sql:168:  and ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-07 12:00:00-03')='fora_do_horario',
+tests/estacao-delivery-fase1.sql:172:select pg_temp.ok(ed_privado.agenda_efetiva(ed_teste.id(11),'2026-12-08 00:00:00-03')='fora_do_horario',
+tests/estacao-delivery-fase1.sql:194:select pg_temp.ok(not exists(select 1 from public.ed_servico_diretorio('ed-a',24))
+tests/estacao-delivery-fase1.sql:195:  and exists(select 1 from public.ed_servico_diretorio('ed-b',24)),'suspensão remove apenas a loja afetada');
+tests/estacao-delivery-fase1.sql:217:select pg_temp.ok(public.ed_salvar_agenda(ed_teste.id(12),0,'UTC',null,'[]',false,ed_teste.id(71))=1,
+tests/estacao-delivery-fase1.sql:220:  begin perform public.ed_salvar_agenda(ed_teste.id(11),0,'UTC',null,'[]',false,ed_teste.id(72));
+tests/estacao-delivery-fase1.sql:222:  begin perform public.ed_salvar_agenda(ed_teste.id(12),0,'UTC',null,'[]',false,ed_teste.id(73));

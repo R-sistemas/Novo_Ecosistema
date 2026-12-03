@@ -1,0 +1,34 @@
+PASS RPC de pedido na base anterior à ED
+APLICADA 20261203103001_ed_cidades.sql
+APLICADA 20261203103002_ed_estabelecimentos.sql
+APLICADA 20261203103003_ed_fichas.sql
+APLICADA 20261203103004_ed_autorizacao.sql
+APLICADA 20261203103005_ed_agenda.sql
+APLICADA 20261203103006_ed_admissao.sql
+APLICADA 20261203103007_ed_projecao.sql
+APLICADA 20261203103008_ed_metricas.sql
+APLICADA 20261203103009_ed_rollout.sql
+PASS ausente equivale a falso
+PASS RLS e isolamento do esquema
+PASS flag ausente preserva criação no CO
+PASS paridade exata de catálogo e acompanhamento com a base
+PASS rota antiga reservada no mesmo corte
+PASS aprovação CAS e replay
+PASS aprovação da segunda loja
+PASS CA habilita retirada com endereço validado
+PASS replay de configuração de retirada
+PASS retirada isolada por empresa e mudança auditada uma vez
+PASS projeção de duas empresas isolada por cidade
+PASS whitelist da projeção sem UUID, endereço e contatos
+PASS contador por tipo e origem
+PASS origem privada, vinculada e idempotente
+PASS dois turnos, virada civil e fim exclusivo
+PASS exceção de data corta turno anterior
+PASS replay da primeira empresa após fechamento
+PASS pausa de A não interfere na segunda empresa
+PASS bloqueio sem efeitos e replay sem duplicação
+PASS suspensão remove apenas a loja afetada
+PASS acompanhamento após suspensão
+PASS rollback da flag restaura admissão do legado
+PASS gestor salva agenda apenas do próprio estabelecimento
+RESULTADO=SUCESSO
