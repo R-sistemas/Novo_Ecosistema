@@ -49,17 +49,17 @@ Ao concluir um MÓDULO completo em produção (não a cada incremento), é obrig
 
 Ordem de refatoração: começar por `pdv.mjs` e pelos quatro arquivos de teste/protótipo publicados sem consumidor; depois tratar os demais arquivos acima do limite. Preservar o comportamento publicado durante a divisão em módulos.
 
-## Pendência operacional — Deploy automático Vercel
+## Deploy automático Vercel — RESOLVIDO em 22/11/2026
 
-Diagnóstico de 20/11/2026: os projetos Vercel `novo-ecossistema` e `remo` **não possuem conexão Git** (`link: null` na API). Todo deploy é manual via `vercel --prod` (CLI), o que já causou 6+ deploys seguidos manuais nas janelas do painel. Push na `main` nunca dispara build.
+**Fato verificado em 04/12/2026 (auditoria com evidências da API da Vercel):** o projeto `novo-ecossistema` está conectado ao GitHub `R-sistemas/Novo_Ecosistema` desde **22/11/2026 ~18h21 UTC** (`link.createdAt`). Todo push na `main` dispara deploy automático de produção (`source:"git"`, `target:"production"`) — comportamento observado em série desde 22/11, incluindo o deploy do SHA `51c4ab9` em 04/12. A `r-sistemas-central` compartilha o mesmo repositório e também recebe deploy automático (diretório `central/`).
 
-Correção autorizada: conectar cada projeto ao seu repositório GitHub — `R-sistemas/Novo_Ecosistema` e `R-sistemas/REMO` — com production branch `main` e previews de branch limitados/desativados. A conta Vercel usa login via GitHub (mesma identidade do repo); a autorização do GitHub App é única e fica permanente.
+**ARMADILHA documentada:** `gitProviderOptions.createDeployments = "disabled"` na API **NÃO impede** deploys git→produção. O flag tem outra semântica; não usar como prova de ausência de integração. A prova real é a série de deployments `source:"git"`.
 
-Critério de aceite: após conectar, um push na `main` deve gerar deployment automático `READY` sem intervenção CLI; verificar que o deploy automático corresponde ao SHA do commit; e confirmar que branches `codex/*` não geram deploys de produção indevidos.
+**Histórico:** em 20/11 o diagnóstico registrou `link: null` e tentativa de conexão via CLI falhou (`_arquivo_morto/vercel-git-2026-11-20/`). A conexão ocorreu dois dias depois, provavelmente pelo painel da Vercel.
 
-**Decisão do proprietário (economia — sem Vercel Pro por ora):** o projeto `remo` NÃO será conectado ao Git. A Vercel Hobby não conecta repositório privado de organização, e o responsável optou por não pagar Pro neste momento. Portanto: **todo merge na `main` que altere arquivos consumidos pelo projeto REMO exige deploy manual do Codex via `vercel --prod` no diretório do projeto REMO, dentro da mesma janela de deploy** — sem exceção e sem depender de lembrete do auditor. O auditor deve verificar, em toda janela de deploy, se houve mudança na REMO e se o deploy manual foi executado e reportado. Esta regra permanece até que o responsável autorize explicitamente o upgrade para Vercel Pro.
+**Regra operacional vigente:** push na `main` = produção imediata. Branches `codex/*` só mergeiam após homologação — merge na main já é publicação. O auditor deve tratar todo merge como deploy iminente.
 
-Os projetos novo-ecossistema e r-sistemas-central compartilham o repositório Novo_Ecosistema no Vercel, com produção na branch main. A Central usa o diretório central/.
+**Decisão do proprietário (economia — sem Vercel Pro por ora):** o projeto `remo` NÃO está conectado ao Git. Portanto: **todo merge na `main` que altere arquivos consumidos pelo projeto REMO exige deploy manual do Codex via `vercel --prod` no diretório do projeto REMO, dentro da mesma janela de deploy** — sem exceção e sem depender de lembrete do auditor. O auditor deve verificar, em toda janela de deploy, se houve mudança na REMO e se o deploy manual foi executado e reportado. Esta regra permanece até que o responsável autorize explicitamente o upgrade para Vercel Pro.
 
 ## Diretriz permanente — fase pré-lançamento (dados fictícios)
 
