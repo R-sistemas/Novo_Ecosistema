@@ -1,6 +1,7 @@
-export function criarContexto(busca, capacidades = {}) {
+export function criarContexto(busca, capacidades = {}, ed = null) {
   const parametros = new URLSearchParams(busca);
-  const p_slug = parametros.get("loja");
+  const p_slug = ed?.slug ?? parametros.get("loja");
+  if (ed) parametros.delete("loja");
   const p_mesa = parametros.get("mesa");
   const p_id = parametros.get("pedido");
   const tentativa = undefined;
@@ -21,6 +22,7 @@ export function criarContexto(busca, capacidades = {}) {
   const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   return {
     parametros,
+    ed,
     p_slug,
     p_mesa,
     p_id,

@@ -2,7 +2,7 @@ const url = "https://eyqxxlcmxlilgogxdcoq.supabase.co";
 let sessao;
 let renovacao;
 
-async function requisitar(caminho, dados, token, metodo = dados === undefined ? "GET" : "POST", base = url, signal) {
+async function requisitar(caminho, dados, token, metodo = dados === undefined ? "GET" : "POST", base = document.querySelector('meta[name="supabase-url"]')?.content || url, signal) {
   const chave = document.querySelector('meta[name="supabase-key"]').content.trim();
   if (!chave) throw new Error("Configure a chave publicável do Supabase.");
   const resposta = await fetch(base + caminho, {

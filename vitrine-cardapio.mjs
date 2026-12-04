@@ -24,7 +24,7 @@ function botao(texto, acao, classe, rotulo) {
   return elemento;
 }
 
-export function montarVitrine(produtos) {
+export function montarVitrine(produtos, { compras = true } = {}) {
   const quantidades = new Map();
   const qtd = produto => quantidades.get(produto.id) ?? 0;
   const total = () => produtos.reduce((soma, produto) => soma + qtd(produto) * produto.preco_centavos, 0);
@@ -55,6 +55,7 @@ export function montarVitrine(produtos) {
     if (!quantidade) el("itens-carrinho").textContent = "Seu pedido está vazio.";
   }
   function alterar(produto, delta) {
+    if (!compras) return;
     const quantidade = Math.max(0, Math.min(100, qtd(produto) + delta));
     if (quantidade) quantidades.set(produto.id, quantidade);
     else quantidades.delete(produto.id);
@@ -81,6 +82,8 @@ export function montarVitrine(produtos) {
     el("detalhe-menos").onclick = () => { quantidade--; atualizar(); };
     el("detalhe-mais").onclick = () => { quantidade++; atualizar(); };
     el("detalhe-adicionar").onclick = () => { el("detalhe").close(); alterar(produto, quantidade); };
+    el("detalhe-quantidade").parentElement.hidden = !compras;
+    el("detalhe-adicionar").hidden = !compras;
     atualizar();
     el("detalhe").showModal();
   }
@@ -93,7 +96,8 @@ export function montarVitrine(produtos) {
     const detalhes = botao("", () => abrirDetalhe(produto), "produto-detalhe", "Ver detalhes de " + produto.nome);
     detalhes.append(foto(produto), legenda);
     const rodape = no("div", "", "rodape-produto");
-    rodape.append(no("strong", reais(produto.preco_centavos)), botao("+", () => alterar(produto, 1), "mais", "Adicionar " + produto.nome));
+    rodape.append(no("strong", reais(produto.preco_centavos)));
+    if (compras) rodape.append(botao("+", () => alterar(produto, 1), "mais", "Adicionar " + produto.nome));
     item.append(detalhes, rodape);
     return item;
   }
@@ -125,6 +129,7 @@ export function montarVitrine(produtos) {
   el("inicio-cardapio").onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
   el("categorias-cardapio").onclick = () => el("catalogo").scrollIntoView({ behavior: "smooth" });
   el("ver-pedido").onclick = () => {
+    if (!compras) return;
     el("ver-pedido").classList.remove("guiado");
     el("passo-pedido").classList.add("guiado");
     el("carrinho-cardapio").showModal();

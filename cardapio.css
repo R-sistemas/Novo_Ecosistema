@@ -79,3 +79,7 @@ button.secundario,button.mais,button.produto-detalhe{border-color:var(--borda)}b
   text-decoration: none;
 }
 #voltar-cardapio:focus-visible { outline: 3px solid #7cb989; outline-offset: 2px; }
+
+#acoes-ed-co{flex-wrap:wrap;justify-content:flex-start;margin-block-end:12px}
+#acoes-ed-co [role=status]{margin:0;overflow-wrap:anywhere}
+#acoes-ed-co [role=status]:empty{display:none}

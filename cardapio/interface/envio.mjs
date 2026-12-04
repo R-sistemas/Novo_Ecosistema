@@ -1,6 +1,7 @@
 import { enviarPedido, registrarEntrega } from "../dados/pedidos.mjs";
 import { configuracaoCartao } from "../regras/cartao.mjs";
 import { mostrarDestinoPedido, mostrarEtapaPedido } from "./rolagem-pedido.mjs";
+import { atualizarUrlPedido } from "./canonico.mjs";
 const el = id => document.getElementById(id);
 
 export function configurarEnvio(ctx) {
@@ -45,7 +46,7 @@ export function configurarEnvio(ctx) {
           ctx.creditoQuiosque = !ctx.creditoTeste;
           ctx.parametros.set("cartao", "credito");
           ctx.parametros.delete("pix");
-          history.replaceState(null, "", "?" + ctx.parametros);
+          atualizarUrlPedido(ctx);
           el("acompanhar").hidden = false;
           await ctx.acompanhar();
           mostrarDestinoPedido();
@@ -95,7 +96,7 @@ export function configurarEnvio(ctx) {
         ctx.confirmarPedidoMesa();
         ctx.parametros.set("pedido", ctx.p_id);
         ctx.parametros.delete("mesa");
-        history.replaceState(null, "", "?" + ctx.parametros);
+        atualizarUrlPedido(ctx);
         el("pedido").hidden = true;
         fecharCompra();
         el("acompanhar").hidden = false;

@@ -34,6 +34,9 @@ export function conectarEdPublica(ambiente) {
       p_alias: alias, p_busca: busca, p_cursor: cursor
     }),
     limitar: (chave, classe) => rpc("ed_servico_limitar_publico", { p_chave: chave, p_classe: classe }),
+    cardapio: (rota, operacao) => rpc("ed_servico_co_canonico", {
+      p_alias: rota.alias, p_caminho: rota.caminho, p_pedido: operacao.pedido, p_mesa: operacao.mesa
+    }),
     async midia(alias, caminho, chave) {
       const objeto = await rpc("ed_servico_midia_publica", { p_alias: alias, p_caminho: caminho, p_chave: chave });
       if (objeto === null) return null;

@@ -1,4 +1,4 @@
-const html = valor => String(valor ?? "").replace(/[&<>"']/g, char => ({
+export const html = valor => String(valor ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
 
@@ -89,8 +89,9 @@ function diretorio(cidade, lojas, consulta, proxima, raiz) {
 
 function mensagem(modo, raiz) {
   const ausente = modo === "404";
-  return `<section class="status painel-status"><h1>${ausente ? "Página não encontrada" : "Estação Delivery indisponível"}</h1>
-    <p>${ausente ? "Esta página não está disponível." : "Tente acessar novamente em instantes."}</p>
+  const loja = modo === "loja-indisponivel";
+  return `<section class="status painel-status"><h1>${ausente ? "Página não encontrada" : loja ? "Estabelecimento indisponível" : "Estação Delivery indisponível"}</h1>
+    <p>${ausente || loja ? "Esta página não está disponível." : "Tente acessar novamente em instantes."}</p>
     <div class="ed-acoes">${controleTroca(raiz)}</div></section>`;
 }
 

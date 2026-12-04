@@ -4,6 +4,7 @@ import { conectarEdPublica } from "../dados/publico.mjs";
 import { lerBusca, resolverRotaPublica } from "../regras/rota-publica.mjs";
 import { projetarCidades, projetarDiretorio } from "../regras/projecao-publica.mjs";
 import { renderizarEstacao } from "./publica.mjs";
+import { lerOperacaoCo, responderCo } from "./co-http.mjs";
 
 const csp = "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const ambiente = process.env;
@@ -38,14 +39,16 @@ export async function servirDiretorioEd(req, res) {
     res.setHeader("Allow", "GET, HEAD");
     return erro(405);
   }
-  const busca = lerBusca(req.query);
-  if (!busca || (rota.modo !== "diretorio" && busca.noindex)) return erro(400);
+  const cardapio = rota.modo === "cardapio";
+  const parametros = cardapio ? lerOperacaoCo(req.query) : lerBusca(req.query);
+  if (!parametros || (rota.modo !== "diretorio" && parametros.noindex)) return erro(400);
   try {
     const ed = conectarEdPublica(ambiente);
     if (await ed.limitar(chaveOrigem(req), rota.modo === "midia" ? "midia" : "pagina") !== true) {
       res.setHeader("Retry-After", "60");
       return erro(429, "indisponivel");
     }
+    if (cardapio) return await responderCo(req, res, ed, rota, parametros, ambiente, erro);
     if (rota.modo === "midia") {
       const imagem = await ed.midia(rota.alias, rota.caminho, rota.chave);
       if (!imagem) return erro(404);
@@ -57,9 +60,9 @@ export async function servirDiretorioEd(req, res) {
       const cidades = projetarCidades(await ed.cidades(), rota, ambiente.ED_PUBLICA_CIDADES_GEO);
       return html(req, res, 200, { modo: "seletor", raiz: rota.raiz, canonical: rota.raiz, cidades });
     }
-    const dados = await ed.diretorio(rota.alias, busca.consulta, busca.cursor);
+    const dados = await ed.diretorio(rota.alias, parametros.consulta, parametros.cursor);
     if (!dados) return erro(404);
-    const diretorio = projetarDiretorio(dados, rota, busca, ambiente.ED_PUBLICA_CO_URL);
+    const diretorio = projetarDiretorio(dados, rota, parametros, ambiente.ED_PUBLICA_CO_URL);
     return html(req, res, 200, { ...diretorio, modo: "diretorio", raiz: rota.raiz });
   } catch (falha) {
     if (falha.cursorInvalido) return erro(400);

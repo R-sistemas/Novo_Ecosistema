@@ -72,7 +72,7 @@ export async function montar4A() {
       assert.ok(url.pathname.endsWith("/"+alvoMidia));
       return new Response(bytes);
     }
-    assert.match(nome,/^ed_servico_(cidades_publicas|diretorio_pagina|midia_publica|limitar_publico)$/);
+    assert.match(nome,/^ed_servico_(cidades_publicas|diretorio_pagina|midia_publica|limitar_publico|co_canonico)$/);
     const dados=Object.values(JSON.parse(ops.body));
     try {
       const r=await db.query("select public."+nome+"("+dados.map((_,i)=>"$"+(i+1)).join(",")+") valor",dados);

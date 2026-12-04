@@ -1,11 +1,11 @@
 {
   "functions": {
-    "api/foto-cardapio.mjs": {"includeFiles":"retirada.webmanifest"},
+    "api/foto-cardapio.mjs": {"includeFiles":"{retirada.webmanifest,cardapio.html}"},
     "api/cadastrar-operador.mjs": {"maxDuration":45},
     "api/checkout-pix-mercado-pago-teste.mjs": {"maxDuration":45}
   },
   "routes": [
-    {"src":"^/estacao-delivery/(?:interface/(?:diretorio-http|publica)|dados/publico|regras/(?:rota-publica|projecao-publica))\\.mjs$","status":404,"caseSensitive":true},
+    {"src":"^/estacao-delivery/(?:interface/(?:diretorio-http|co-http|publica)|dados/publico|regras/(?:rota-publica|projecao-publica))\\.mjs$","status":404,"caseSensitive":true},
     {"src":"^/convite-equipe\\.html$","headers":{"Content-Security-Policy":"default-src 'self'; connect-src https://eyqxxlcmxlilgogxdcoq.supabase.co; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","Cache-Control":"no-store"},"continue":true,"caseSensitive":true},
     {"src":"^/monitor\\.html$","headers":{"Content-Security-Policy":"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"},"continue":true,"caseSensitive":true},
     {"src":"^/$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=/","check":true,"caseSensitive":true},
@@ -27,6 +27,7 @@
     {"src":"^/api/despachar-remo$","dest":"/api/cadastrar-operador?despacho_remo=1","caseSensitive":true,"check":true},
     {"src":"^/api/status-despacho-remo$","dest":"/api/cadastrar-operador?status_remo=1","caseSensitive":true,"check":true},
     {"src":"^(/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$))[a-z0-9-]{1,63}/?)$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=$1","caseSensitive":true,"check":true},
+    {"src":"^(/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$))[a-z0-9-]{1,63}(?:/[a-z0-9-]{1,63}){1,2})$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=$1","caseSensitive":true,"check":true},
     {"src":"^/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$)).*$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=/rota-invalida.","check":true,"caseSensitive":true}
   ]
 }

@@ -54,9 +54,17 @@ export function resolverRotaPublica(req, hostConfigurado) {
     }
     return null;
   }
-  if (host.alias) return null;
-  const alias = path.slice(1).replace(/\/$/, "");
-  return aliasPublico(alias) ? { ...rota, alias, modo: "diretorio" } : null;
+  if (host.alias) {
+    const primeiro = path.split("/")[1];
+    return caminhoLoja(path) && !reservados.has(primeiro)
+      ? { ...rota, modo: "cardapio", caminho: path } : null;
+  }
+  const [alias, ...loja] = path.slice(1).split("/");
+  if (!aliasPublico(alias)) return null;
+  if (loja.length === 0 || (loja.length === 1 && loja[0] === "")) return { ...rota, alias, modo: "diretorio" };
+  const caminho = "/" + loja.join("/");
+  return caminhoLoja(caminho) && !reservados.has(loja[0])
+    ? { ...rota, alias, modo: "cardapio", caminho } : null;
 }
 
 export function lerBusca(query = {}) {

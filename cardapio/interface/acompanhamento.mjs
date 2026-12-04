@@ -4,6 +4,7 @@ import { prepararPedidoPronto } from "./pedido-pronto.mjs";
 import { exibirAvisosPedido } from "./avisos-pedido.mjs";
 import { exibirEtapasPedido } from "./etapas-pedido.mjs";
 import { resumirPedido } from "../regras/acompanhamento.mjs";
+import { atualizarSuporteEd, atualizarUrlPedido } from "./canonico.mjs";
 const el = id => document.getElementById(id);
 
 export function configurarAcompanhamento(ctx) {
@@ -37,9 +38,10 @@ export function configurarAcompanhamento(ctx) {
     exibirAvisosPedido(el("mensagem"),pedido.avisos ?? []);
     if (!ctx.aguardandoPix) el("pagamento-pix").hidden = true;
     const volta = el("voltar-cardapio");
-    const destino = new URLSearchParams({ loja: ctx.p_slug });
-    if (pedido.mesa) destino.set("mesa", pedido.mesa);
-    volta.href = "?" + destino;
+    const destino = new URLSearchParams(ctx.ed ? {} : { loja: ctx.p_slug });
+    if (pedido.mesa && (ctx.ed ? ctx.p_mesa : pedido.mesa)) destino.set("mesa", ctx.ed ? ctx.p_mesa : pedido.mesa);
+    volta.href = ctx.ed ? location.pathname + (destino.size ? "?" + destino : "") : "?" + destino;
+    await atualizarSuporteEd(ctx, pedido, resumo);
     volta.hidden = ctx.aguardandoPix || Boolean(pedido.mesa && ctx.acompanhamentoAtivo);
     const { pixConfirmado } = resumo;
     const painelConfirmacao = el("pix-confirmado");
@@ -67,7 +69,7 @@ export function configurarAcompanhamento(ctx) {
     ctx.p_id = id;
     ctx.parametros.set("pedido",id);
     ctx.parametros.delete("mesa");
-    history.replaceState(null,"","?" + ctx.parametros);
+    atualizarUrlPedido(ctx);
     return pedido;
   }
 

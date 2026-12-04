@@ -21,6 +21,10 @@ export function projetarCidades(lista, rota, geo) {
   });
 }
 
+export const urlMidiaPublica = (alias, caminho, chave) => typeof chave === "string" && chaveMidia.test(chave)
+  ? "/api/foto-cardapio?" + new URLSearchParams({ ed_publica: "1", ed_rota: "/midia/" + alias + caminho + "/" + chave })
+  : null;
+
 export function projetarDiretorio(dados, rota, busca, urlCo) {
   const { alias, nome } = dados.cidade;
   if (alias !== rota.alias || typeof nome !== "string") throw new Error("Cidade ED divergente");
@@ -28,15 +32,13 @@ export function projetarDiretorio(dados, rota, busca, urlCo) {
   if (co.protocol !== "https:" || co.username || co.password || co.pathname !== "/cardapio.html" || co.search || co.hash)
     throw new Error("Origem do CO inválida");
   const cidade = { alias, nome, url: urlCidade(alias, rota.dominio) };
-  const midia = (item, chave) => typeof chave === "string" && chaveMidia.test(chave)
-    ? "/api/foto-cardapio?" + new URLSearchParams({ ed_publica: "1", ed_rota: "/midia/" + alias + item.caminho + "/" + chave })
-    : null;
   const lojas = dados.lojas.slice(0, 24).filter(item => caminhoLoja(item.caminho) && slugLegado(item.slug_co)).map(item => {
     co.searchParams.set("loja", item.slug_co);
     return {
       nome: item.nome, segmento: item.segmento, bairro: item.bairro,
       status: item.estado === "aberta" ? "aberta" : "fechada",
-      foto: midia(item, item.foto), logo: midia(item, item.logo), url: co.href
+      foto: urlMidiaPublica(alias, item.caminho, item.foto), logo: urlMidiaPublica(alias, item.caminho, item.logo),
+      url: item.co_canonico === true ? new URL(item.caminho, cidade.url).href + "#origem=vitrine" : co.href
     };
   });
   const atual = rota.host === rota.dominio ? "/" + alias + "/" : "/";
