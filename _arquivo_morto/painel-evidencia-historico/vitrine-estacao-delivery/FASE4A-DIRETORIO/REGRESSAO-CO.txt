@@ -1,0 +1,18 @@
+PASS retirada
+PASS mesa
+PASS pix
+PASS retomar
+PASS entrega
+PASS vazio
+PASS credito
+PASS retomar-pix
+PASS pix-repetir
+PASS quiosque
+PASS fechado
+PASS retomar-fechado
+PASS credito-multiloja
+PASS credito-sandbox-balcao
+PASS credito-sandbox-mesa
+PASS credito-producao-mesa
+PASS KDS envia aviso, WhatsApp só na entrega e Cardápio exibe no pedido correspondente
+17 fluxos em Chromium aprovados.

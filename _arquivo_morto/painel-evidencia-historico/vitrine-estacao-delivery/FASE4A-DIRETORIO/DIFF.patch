@@ -1,0 +1,1021 @@
+diff --git a/api/foto-cardapio.mjs b/api/foto-cardapio.mjs
+index d95910a..eadd768 100644
+--- a/api/foto-cardapio.mjs
++++ b/api/foto-cardapio.mjs
+@@ -1,6 +1,7 @@
+ import manifestCardapio from "../lib/manifest-cardapio.mjs";
+ 
+ export default async function handler(req, res) {
++  if (Object.hasOwn(req.query ?? {}, "ed_publica")) return (await import("../estacao-delivery/interface/diretorio-http.mjs")).servirDiretorioEd(req, res);
+   if (req.query?.ed_midia === "1") return (await import("../lib/ed-midia.mjs")).midiaEd(req, res);
+   if (req.method !== "GET") return res.status(405).end();
+   if (["1","retirada"].includes(req.query?.manifesto)) return manifestCardapio(req, res);
+diff --git a/vercel.json b/vercel.json
+index 9f66fea..20dad6f 100644
+--- a/vercel.json
++++ b/vercel.json
+@@ -1,41 +1,32 @@
+ {
+   "functions": {
+-    "api/foto-cardapio.mjs": { "includeFiles": "retirada.webmanifest" },
+-    "api/cadastrar-operador.mjs": { "maxDuration": 45 },
+-    "api/checkout-pix-mercado-pago-teste.mjs": { "maxDuration": 45 }
++    "api/foto-cardapio.mjs": {"includeFiles":"retirada.webmanifest"},
++    "api/cadastrar-operador.mjs": {"maxDuration":45},
++    "api/checkout-pix-mercado-pago-teste.mjs": {"maxDuration":45}
+   },
+-  "rewrites": [
+-    { "source": "/api/credencial-mercado-pago", "destination": "/api/mercado-pago-empresa?operacao_mp=credencial" },
+-    { "source": "/api/mercado-pago-empresa-webhook", "destination": "/api/mercado-pago-empresa?operacao_mp=webhook" },
+-    { "source": "/api/asaas-sandbox-webhook", "destination": "/api/asaas-quiosque-webhook?asaas_ambiente=sandbox" },
+-    { "source": "/api/painel-mesas", "destination": "/api/cadastrar-operador?painel_mesas=1" },
+-    { "source": "/api/painel-visao", "destination": "/api/cadastrar-operador?painel_visao=1" },
+-    { "source": "/api/painel-financeiro", "destination": "/api/cadastrar-operador?painel_financeiro=1" },
+-    { "source": "/api/painel-entregas", "destination": "/api/cadastrar-operador?painel_entregas=1" },
+-    { "source": "/api/painel-pedidos", "destination": "/api/cadastrar-operador?painel_pedidos=1" },
+-    { "source": "/api/painel-preferencias", "destination": "/api/cadastrar-operador?painel_preferencias=1" },
+-    { "source": "/api/painel-equipe", "destination": "/api/cadastrar-operador?painel_equipe=1" },
+-    { "source": "/api/painel-catalogo", "destination": "/api/cadastrar-operador?painel_catalogo=1" },
+-    { "source": "/api/painel-sessao", "destination": "/api/cadastrar-operador?painel_sessao=1" },
+-    { "source": "/api/cotar-frete", "destination": "/api/checkout-pix-mercado-pago-teste?cotacao_frete=1" },
+-    { "source": "/api/monitor-gestor", "destination": "/api/cadastrar-operador?monitor=1" },
+-    { "source": "/api/despachar-remo", "destination": "/api/cadastrar-operador?despacho_remo=1" },
+-    { "source": "/api/status-despacho-remo", "destination": "/api/cadastrar-operador?status_remo=1" }
+-  ],
+-  "headers": [
+-    {
+-      "source": "/convite-equipe.html",
+-      "headers": [
+-        { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src https://eyqxxlcmxlilgogxdcoq.supabase.co; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" },
+-        { "key": "Referrer-Policy", "value": "no-referrer" },
+-        { "key": "Cache-Control", "value": "no-store" }
+-      ]
+-    },
+-    {
+-      "source": "/monitor.html",
+-      "headers": [
+-        { "key": "Content-Security-Policy", "value": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'" }
+-      ]
+-    }
++  "routes": [
++    {"src":"^/estacao-delivery/(?:interface/(?:diretorio-http|publica)|dados/publico|regras/(?:rota-publica|projecao-publica))\\.mjs$","status":404,"caseSensitive":true},
++    {"src":"^/convite-equipe\\.html$","headers":{"Content-Security-Policy":"default-src 'self'; connect-src https://eyqxxlcmxlilgogxdcoq.supabase.co; base-uri 'none'; frame-ancestors 'none'; form-action 'none'","Referrer-Policy":"no-referrer","Cache-Control":"no-store"},"continue":true,"caseSensitive":true},
++    {"src":"^/monitor\\.html$","headers":{"Content-Security-Policy":"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"},"continue":true,"caseSensitive":true},
++    {"src":"^/$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=/","check":true,"caseSensitive":true},
++    {"handle":"filesystem"},
++    {"src":"^/api/credencial-mercado-pago$","dest":"/api/mercado-pago-empresa?operacao_mp=credencial","caseSensitive":true,"check":true},
++    {"src":"^/api/mercado-pago-empresa-webhook$","dest":"/api/mercado-pago-empresa?operacao_mp=webhook","caseSensitive":true,"check":true},
++    {"src":"^/api/asaas-sandbox-webhook$","dest":"/api/asaas-quiosque-webhook?asaas_ambiente=sandbox","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-mesas$","dest":"/api/cadastrar-operador?painel_mesas=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-visao$","dest":"/api/cadastrar-operador?painel_visao=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-financeiro$","dest":"/api/cadastrar-operador?painel_financeiro=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-entregas$","dest":"/api/cadastrar-operador?painel_entregas=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-pedidos$","dest":"/api/cadastrar-operador?painel_pedidos=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-preferencias$","dest":"/api/cadastrar-operador?painel_preferencias=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-equipe$","dest":"/api/cadastrar-operador?painel_equipe=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-catalogo$","dest":"/api/cadastrar-operador?painel_catalogo=1","caseSensitive":true,"check":true},
++    {"src":"^/api/painel-sessao$","dest":"/api/cadastrar-operador?painel_sessao=1","caseSensitive":true,"check":true},
++    {"src":"^/api/cotar-frete$","dest":"/api/checkout-pix-mercado-pago-teste?cotacao_frete=1","caseSensitive":true,"check":true},
++    {"src":"^/api/monitor-gestor$","dest":"/api/cadastrar-operador?monitor=1","caseSensitive":true,"check":true},
++    {"src":"^/api/despachar-remo$","dest":"/api/cadastrar-operador?despacho_remo=1","caseSensitive":true,"check":true},
++    {"src":"^/api/status-despacho-remo$","dest":"/api/cadastrar-operador?status_remo=1","caseSensitive":true,"check":true},
++    {"src":"^(/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$))[a-z0-9-]{1,63}/?)$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=$1","caseSensitive":true,"check":true},
++    {"src":"^/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$)).*$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=/rota-invalida.","check":true,"caseSensitive":true}
+   ]
+ }
+diff --git a/estacao-delivery/dados/publico.mjs b/estacao-delivery/dados/publico.mjs
+new file mode 100644
+index 0000000..5948682
+--- /dev/null
++++ b/estacao-delivery/dados/publico.mjs
+@@ -0,0 +1,59 @@
++const tamanhoMaximo = 400 * 1024;
++const objetoEsperado = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\/[a-f0-9]{32}\.webp$/;
++
++function origemBanco(valor) {
++  const url = new URL(valor);
++  if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash)
++    throw new Error("Origem ED inválida");
++  return url.origin;
++}
++
++export function conectarEdPublica(ambiente) {
++  const origem = origemBanco(ambiente.ED_PUBLICA_SUPABASE_URL);
++  const chave = ambiente.ED_PUBLICA_SUPABASE_SERVICE_ROLE_KEY;
++  if (!chave || chave === ambiente.SUPABASE_SERVICE_ROLE_KEY || chave === ambiente.SUPABASE_ANON_KEY)
++    throw new Error("Acesso ED indisponível");
++  const headers = { apikey: chave, Authorization: "Bearer " + chave };
++  const requisitar = (rota, opcoes) => fetch(new URL(rota, origem), {
++    ...opcoes, redirect: "error", signal: AbortSignal.timeout(5000)
++  });
++
++  async function rpc(nome, corpo) {
++    const r = await requisitar("/rest/v1/rpc/" + nome, {
++      method: "POST", body: JSON.stringify(corpo),
++      headers: { ...headers, "Content-Type": "application/json" }
++    });
++    if (r.ok) return r.json();
++    const erro = r.status === 400 ? await r.json().catch(() => null) : null;
++    throw Object.assign(new Error("Consulta ED indisponível"), { cursorInvalido: erro?.code === "22023" });
++  }
++
++  return {
++    cidades: () => rpc("ed_servico_cidades_publicas", {}),
++    diretorio: (alias, busca, cursor) => rpc("ed_servico_diretorio_pagina", {
++      p_alias: alias, p_busca: busca, p_cursor: cursor
++    }),
++    limitar: (chave, classe) => rpc("ed_servico_limitar_publico", { p_chave: chave, p_classe: classe }),
++    async midia(alias, caminho, chave) {
++      const objeto = await rpc("ed_servico_midia_publica", { p_alias: alias, p_caminho: caminho, p_chave: chave });
++      if (objeto === null) return null;
++      if (typeof objeto !== "string" || !objetoEsperado.test(objeto) || !objeto.endsWith("/" + chave + ".webp"))
++        throw new Error("Objeto ED inválido");
++      const r = await requisitar("/storage/v1/object/authenticated/ed-rascunhos/" + objeto, { headers });
++      if (r.status === 404) return null;
++      if (!r.ok || !r.body || Number(r.headers.get("content-length")) > tamanhoMaximo)
++        throw new Error("Imagem ED indisponível");
++      const partes = [];
++      let tamanho = 0;
++      for await (const parte of r.body) {
++        tamanho += parte.length;
++        if (tamanho > tamanhoMaximo) throw new Error("Imagem ED acima do limite");
++        partes.push(parte);
++      }
++      const bytes = Buffer.concat(partes);
++      if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP")
++        throw new Error("Imagem ED inválida");
++      return bytes;
++    }
++  };
++}
+diff --git a/estacao-delivery/interface/diretorio-http.mjs b/estacao-delivery/interface/diretorio-http.mjs
+new file mode 100644
+index 0000000..86335ed
+--- /dev/null
++++ b/estacao-delivery/interface/diretorio-http.mjs
+@@ -0,0 +1,69 @@
++import { createHmac } from "node:crypto";
++import { isIP } from "node:net";
++import { conectarEdPublica } from "../dados/publico.mjs";
++import { lerBusca, resolverRotaPublica } from "../regras/rota-publica.mjs";
++import { projetarCidades, projetarDiretorio } from "../regras/projecao-publica.mjs";
++import { renderizarEstacao } from "./publica.mjs";
++
++const csp = "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
++const ambiente = process.env;
++
++function chaveOrigem(req) {
++  const ip = ambiente.VERCEL === "1" ? req.headers["x-vercel-forwarded-for"] : req.socket?.remoteAddress;
++  const segredo = ambiente.ED_PUBLICA_RATE_SECRET;
++  if (typeof ip !== "string" || !isIP(ip) || !segredo || segredo.length < 32)
++    throw new Error("Controle de acesso ED indisponível");
++  const dia = new Date().toISOString().slice(0, 10);
++  return createHmac("sha256", segredo).update(dia + "|" + ip.toLowerCase()).digest("hex");
++}
++
++function html(req, res, status, dados) {
++  res.setHeader("Content-Type", "text/html; charset=utf-8");
++  const urlTecnica = req.url?.split("?", 1)[0] === "/api/foto-cardapio";
++  if (status !== 200 || dados.noindex || urlTecnica) res.setHeader("X-Robots-Tag", "noindex, nofollow");
++  if (dados.modo === "seletor") res.setHeader("Permissions-Policy", "geolocation=(self), camera=(), microphone=(), payment=()");
++  return req.method === "HEAD" ? res.status(status).end() : res.status(status).send(renderizarEstacao(dados));
++}
++
++export async function servirDiretorioEd(req, res) {
++  res.setHeader("Cache-Control", "no-store");
++  res.setHeader("X-Content-Type-Options", "nosniff");
++  res.setHeader("Content-Security-Policy", csp);
++  res.setHeader("Referrer-Policy", "no-referrer");
++  res.setHeader("Permissions-Policy", "geolocation=(), camera=(), microphone=(), payment=()");
++  const rota = resolverRotaPublica(req, ambiente.ED_PUBLICA_HOST);
++  const erro = (codigo, modo = "404") => html(req, res, codigo, { modo, raiz: rota?.raiz ?? "https://estacaodelivery.com.br/" });
++  if (!rota || req.query?.ed_publica !== "1") return erro(404);
++  if (req.method !== "GET" && req.method !== "HEAD") {
++    res.setHeader("Allow", "GET, HEAD");
++    return erro(405);
++  }
++  const busca = lerBusca(req.query);
++  if (!busca || (rota.modo !== "diretorio" && busca.noindex)) return erro(400);
++  try {
++    const ed = conectarEdPublica(ambiente);
++    if (await ed.limitar(chaveOrigem(req), rota.modo === "midia" ? "midia" : "pagina") !== true) {
++      res.setHeader("Retry-After", "60");
++      return erro(429, "indisponivel");
++    }
++    if (rota.modo === "midia") {
++      const imagem = await ed.midia(rota.alias, rota.caminho, rota.chave);
++      if (!imagem) return erro(404);
++      res.setHeader("Content-Type", "image/webp");
++      res.setHeader("Content-Length", String(imagem.length));
++      return req.method === "HEAD" ? res.status(200).end() : res.status(200).send(imagem);
++    }
++    if (rota.modo === "seletor") {
++      const cidades = projetarCidades(await ed.cidades(), rota, ambiente.ED_PUBLICA_CIDADES_GEO);
++      return html(req, res, 200, { modo: "seletor", raiz: rota.raiz, canonical: rota.raiz, cidades });
++    }
++    const dados = await ed.diretorio(rota.alias, busca.consulta, busca.cursor);
++    if (!dados) return erro(404);
++    const diretorio = projetarDiretorio(dados, rota, busca, ambiente.ED_PUBLICA_CO_URL);
++    return html(req, res, 200, { ...diretorio, modo: "diretorio", raiz: rota.raiz });
++  } catch (falha) {
++    if (falha.cursorInvalido) return erro(400);
++    res.setHeader("Retry-After", "60");
++    return erro(503, "indisponivel");
++  }
++}
+diff --git a/estacao-delivery/interface/publica.mjs b/estacao-delivery/interface/publica.mjs
+new file mode 100644
+index 0000000..68e9744
+--- /dev/null
++++ b/estacao-delivery/interface/publica.mjs
+@@ -0,0 +1,118 @@
++const html = valor => String(valor ?? "").replace(/[&<>"']/g, char => ({
++  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
++})[char]);
++
++function link(valor) {
++  if (typeof valor !== "string" || /[\\\u0000-\u0020]/.test(valor)) return "/";
++  return /^\/(?!\/)/.test(valor) || /^https?:\/\/[^/?#]+(?:[/?#]|$)/.test(valor) ? valor : "/";
++}
++
++function trocar(raiz) { return html(link(raiz) + "#trocar"); }
++function controleTroca(raiz) {
++  return `<a class="secundario ed-troca" href="${trocar(raiz)}">Trocar cidade</a>`;
++}
++
++function abertura(cidade, raiz) {
++  const marca = cidade ? `<h1 class="loja">${html(cidade.nome)}</h1><small>Estação Delivery</small>`
++    : '<strong class="loja">Estação Delivery</strong>';
++  return `<header><div class="limite cabecalho"><span class="marca" aria-hidden="true">ED</span>
++    <div class="ed-titulo">${marca}</div>${controleTroca(raiz)}</div></header>`;
++}
++
++function rodape(raiz, inicio) {
++  return `<footer class="rodape"><small>Estação Delivery</small></footer></main>
++    <nav id="barra-cardapio" aria-label="Navegação da Estação Delivery"><div class="limite barra ed-barra">
++    <a class="secundario" href="${html(link(inicio))}">Início</a>
++    <a class="secundario" href="${trocar(raiz)}">Cidades</a></div></nav>`;
++}
++
++function seletor(cidades, raiz) {
++  const lista = cidades.map(c => {
++    const coords = Number.isFinite(c.latitude) && Number.isFinite(c.longitude)
++      ? ` data-latitude="${c.latitude}" data-longitude="${c.longitude}"` : "";
++    return `<a class="item ed-cidade" href="${html(link(c.url))}" data-cidade="${html(c.alias)}"${coords}>
++      <span class="sem-foto" aria-hidden="true">◇</span>
++      <div><h2>${html(c.nome)}</h2>${c.uf ? `<p>${html(c.uf)}</p>` : ""}</div>
++      <span class="ed-seta" aria-hidden="true">›</span></a>`;
++  }).join("");
++  return `<section id="trocar" aria-labelledby="titulo-cidades">
++    <h1 id="titulo-cidades" tabindex="-1">Escolha sua cidade</h1>
++    ${lista ? `<div class="itens ed-cidades">${lista}</div>` : "<p>Nenhuma cidade disponível no momento.</p>"}
++    </section>
++    <div class="ed-acoes"><button id="ed-localizar" class="secundario" type="button" hidden>Usar minha localização</button></div>
++    <p id="ed-localizacao-status" role="status"></p>
++    <aside id="ed-sugestao" class="status painel-status" aria-labelledby="ed-cidade-sugerida" hidden>
++      <p id="ed-cidade-sugerida"></p><div class="ed-acoes">
++        <a id="ed-confirmar" class="primario" href="${html(link(raiz))}">Confirmar cidade</a>
++        <button id="ed-ignorar" class="secundario" type="button">Ignorar</button>
++      </div>
++    </aside>`;
++}
++
++function cartao(loja) {
++  const nome = html(loja.nome);
++  const destino = html(link(loja.url));
++  const foto = [loja.foto, loja.logo].find(url => typeof url === "string" && /^\/(?![\/\\])[^\s\\]*$/.test(url));
++  const aberta = loja.status === "aberta";
++  return `<article class="item">
++    <a class="produto-detalhe" href="${destino}" aria-label="Abrir o cardápio de ${nome}">
++      ${foto ? `<img src="${html(foto)}" alt="" loading="lazy" decoding="async">`
++    : '<span class="sem-foto" aria-hidden="true">◇</span>'}
++      <div class="legenda"><h3>${nome}</h3><p>${html(loja.segmento)}</p>
++      ${loja.bairro ? `<p>${html(loja.bairro)}</p>` : ""}</div>
++    </a><div class="rodape-produto ed-rodape-card">
++      <span class="selo ed-selo${aberta ? "" : " ed-fechada"}">${aberta ? "Aberta" : "Fechada"}</span>
++      <a class="secundario" href="${destino}" aria-label="Ver cardápio de ${nome}">Ver cardápio</a>
++    </div></article>`;
++}
++
++function diretorio(cidade, lojas, consulta, proxima, raiz) {
++  const acao = html(link(cidade.url));
++  const vazio = `<section class="status painel-status" aria-labelledby="busca-vazia">
++    <h2 id="busca-vazia">Nenhum estabelecimento encontrado</h2>
++    <div class="ed-acoes"><a class="primario" href="${acao}">Limpar busca</a>
++      ${controleTroca(raiz)}</div></section>`;
++  return `<section class="ed-intro"><h2>O comércio de ${html(cidade.nome)} em um só lugar</h2>
++    <p class="muted">Shopping virtual com entrega</p></section>
++    <section id="vitrine" aria-labelledby="titulo-diretorio">
++      <form method="get" action="${acao}" class="ed-busca" role="search">
++        <label class="busca"><span class="ed-so-leitor">Buscar estabelecimento</span>
++          <input id="busca-cardapio" type="search" name="q" maxlength="100"
++            value="${html(consulta)}" placeholder="Buscar estabelecimento por nome"></label>
++        <button class="secundario" type="submit">Buscar</button>
++      </form>
++      <h2 id="titulo-diretorio" class="catalogo-titulo">Estabelecimentos</h2>
++      ${lojas.length ? `<div class="faixa ed-grid">${lojas.map(cartao).join("")}</div>` : vazio}
++      ${proxima ? `<div class="ed-acoes"><a class="secundario" href="${html(link(proxima))}">Próxima página</a></div>` : ""}
++    </section>`;
++}
++
++function mensagem(modo, raiz) {
++  const ausente = modo === "404";
++  return `<section class="status painel-status"><h1>${ausente ? "Página não encontrada" : "Estação Delivery indisponível"}</h1>
++    <p>${ausente ? "Esta página não está disponível." : "Tente acessar novamente em instantes."}</p>
++    <div class="ed-acoes">${controleTroca(raiz)}</div></section>`;
++}
++
++export function renderizarEstacao({ modo, cidades = [], cidade, lojas = [], consulta = "",
++  proxima, raiz = "/", canonical, noindex = false }) {
++  const lista = modo === "diretorio";
++  const inicio = modo === "seletor";
++  const titulo = lista ? cidade.nome + " | Estação Delivery" : "Estação Delivery";
++  const descricao = lista ? "O comércio de " + cidade.nome + " em um só lugar. Shopping virtual com entrega."
++    : "Escolha sua cidade na Estação Delivery.";
++  const conteudo = lista ? diretorio(cidade, lojas, consulta, proxima, raiz)
++    : inicio ? seletor(cidades, raiz) : mensagem(modo, raiz);
++  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
++    <meta name="viewport" content="width=device-width,initial-scale=1">
++    <meta name="description" content="${html(descricao)}">
++    <meta name="theme-color" content="#175d2d">
++    <title>${html(titulo)}</title>
++    ${(noindex || consulta || (!lista && !inicio)) ? '<meta name="robots" content="noindex,follow">' : ""}
++    ${canonical ? `<link rel="canonical" href="${html(link(canonical))}">` : ""}
++    <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/cardapio.css">
++    <link rel="stylesheet" href="/estacao-delivery/publica.css">
++    ${inicio && cidades.length ? '<script type="module" src="/estacao-delivery/interface/seletor-publico.mjs"></script>' : ""}
++    </head><body>${abertura(lista ? cidade : null, raiz)}<main class="limite">${conteudo}
++    ${rodape(raiz, lista ? cidade.url : raiz)}</body></html>`;
++}
+diff --git a/estacao-delivery/interface/seletor-publico.mjs b/estacao-delivery/interface/seletor-publico.mjs
+new file mode 100644
+index 0000000..abf3d0c
+--- /dev/null
++++ b/estacao-delivery/interface/seletor-publico.mjs
+@@ -0,0 +1,67 @@
++import { sugerirCidade } from "../regras/localizacao-publica.mjs";
++
++const chave = "ed:cidade:v1";
++const links = [...document.querySelectorAll("a[data-cidade]")];
++const cidades = links.map(link => ({
++  alias: link.dataset.cidade, nome: link.querySelector("h2").textContent, link,
++  latitude: Number(link.dataset.latitude), longitude: Number(link.dataset.longitude)
++}));
++const titulo = document.getElementById("titulo-cidades");
++const localizar = document.getElementById("ed-localizar");
++const painel = document.getElementById("ed-sugestao");
++const status = document.getElementById("ed-localizacao-status");
++const confirmar = document.getElementById("ed-confirmar");
++
++function guardar(alias) {
++  try { localStorage.setItem(chave, alias); } catch { /* A navegação por link continua disponível. */ }
++}
++
++function retomar() {
++  if (location.hash === "#trocar") { titulo.focus(); return; }
++  try {
++    const alias = localStorage.getItem(chave);
++    const anterior = cidades.find(cidade => cidade.alias === alias);
++    if (anterior) location.replace(anterior.link.href);
++    else if (alias) localStorage.removeItem(chave);
++  } catch { /* A seleção manual permanece disponível. */ }
++}
++
++function mostrar(cidade) {
++  if (!cidade) {
++    status.textContent = "Sua cidade não pôde ser sugerida. Escolha na lista.";
++    return;
++  }
++  document.getElementById("ed-cidade-sugerida").textContent = "Parece que você está em " + cidade.nome + ".";
++  confirmar.href = cidade.link.href;
++  confirmar.onclick = () => guardar(cidade.alias);
++  painel.hidden = false;
++  confirmar.focus();
++}
++
++for (const cidade of cidades) {
++  cidade.link.addEventListener("click", () => guardar(cidade.alias));
++}
++if (navigator.geolocation && cidades.some(cidade => Number.isFinite(cidade.latitude) && Number.isFinite(cidade.longitude))) {
++  localizar.hidden = false;
++  localizar.addEventListener("click", () => {
++    localizar.disabled = true;
++    painel.hidden = true;
++    status.textContent = "Consultando sua localização…";
++    function concluir(cidade) {
++      localizar.disabled = false;
++      status.textContent = "";
++      mostrar(cidade);
++    }
++    navigator.geolocation.getCurrentPosition(
++      resultado => concluir(sugerirCidade(cidades, resultado.coords)), () => concluir(null),
++      { timeout: 8_000, maximumAge: 0, enableHighAccuracy: false }
++    );
++  });
++}
++document.getElementById("ed-ignorar").addEventListener("click", () => {
++  painel.hidden = true;
++  status.textContent = "";
++  localizar.focus();
++});
++window.addEventListener("hashchange", () => { if (location.hash === "#trocar") titulo.focus(); });
++retomar();
+diff --git a/estacao-delivery/publica.css b/estacao-delivery/publica.css
+new file mode 100644
+index 0000000..93e6303
+--- /dev/null
++++ b/estacao-delivery/publica.css
+@@ -0,0 +1,33 @@
++.ed-titulo { min-width: 0; overflow-wrap: anywhere; }
++.ed-titulo h1 { margin: 0; line-height: 1.25; }
++.ed-troca { margin-left: auto; text-align: center; }
++.ed-troca, .ed-acoes a, .ed-acoes button, .ed-barra a, .ed-busca button { min-height: 44px; }
++.ed-troca, .ed-acoes a, .ed-barra a { display: inline-flex; align-items: center; }
++a { text-decoration: none; }
++a:focus-visible, #titulo-cidades:focus-visible { outline: 3px solid #7cb989; outline-offset: 2px; }
++.ed-barra a { flex: 1; justify-content: center; }
++.ed-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
++.ed-acoes .ed-troca { margin-left: 0; }
++.ed-intro { margin: 0 0 14px; }
++.ed-intro h2 { margin: 0 0 4px; }
++.ed-intro p { margin: 0; }
++.ed-cidade { color: inherit; min-height: 64px; }
++.ed-cidade h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
++.ed-seta { margin-left: auto; color: var(--verde); font-size: 1.4rem; }
++.ed-cidade > div { min-width: 0; }
++.faixa.ed-grid { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
++.ed-grid .item { display: grid; grid-template-rows: 1fr auto; min-width: 0; }
++.ed-grid .item p { display: block; overflow-wrap: anywhere; }
++.ed-grid .legenda { padding: 7px 9px 3px; }
++.ed-grid .legenda h3 { overflow-wrap: anywhere; }
++.ed-grid .item img, .ed-grid .item .sem-foto { display: grid; width: 100%; height: auto; aspect-ratio: 4 / 3; }
++.ed-grid .item img { object-fit: cover; }
++.ed-rodape-card { justify-content: flex-start; align-items: stretch; flex-direction: column; gap: 6px; padding: 0 9px 9px; }
++.ed-rodape-card .secundario { min-height: 44px; display: grid; place-items: center; font-size: .83rem; }
++.ed-selo { margin-left: 0; width: fit-content; }
++.ed-fechada { color: var(--suave); background: var(--fundo); }
++.ed-busca { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
++.ed-busca .busca { margin: 0; }
++.ed-so-leitor { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
++#ed-localizacao-status:empty { display: none; }
++@media (min-width: 600px) { .faixa.ed-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+diff --git a/estacao-delivery/regras/localizacao-publica.mjs b/estacao-delivery/regras/localizacao-publica.mjs
+new file mode 100644
+index 0000000..1bd8a94
+--- /dev/null
++++ b/estacao-delivery/regras/localizacao-publica.mjs
+@@ -0,0 +1,26 @@
++const radianos = graus => graus * Math.PI / 180;
++const raioTerra = 6_371_000;
++const raioSugestao = 5_000;
++
++function distancia(a, b) {
++  const lat = radianos(b.latitude - a.latitude);
++  const lon = radianos(b.longitude - a.longitude);
++  const arco = Math.sin(lat / 2) ** 2 +
++    Math.cos(radianos(a.latitude)) * Math.cos(radianos(b.latitude)) * Math.sin(lon / 2) ** 2;
++  return raioTerra * 2 * Math.asin(Math.sqrt(Math.min(arco, 1)));
++}
++
++function pontoValido(p) {
++  return Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90 &&
++    Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180;
++}
++
++export function sugerirCidade(cidades, posicao) {
++  const { accuracy } = posicao;
++  if (!pontoValido(posicao) || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > raioSugestao) return null;
++  const proximas = cidades.filter(pontoValido)
++    .map(cidade => ({ cidade, metros: distancia(posicao, cidade) }))
++    .filter(perto => perto.metros - accuracy <= raioSugestao);
++  if (proximas.length !== 1 || proximas[0].metros + accuracy > raioSugestao) return null;
++  return proximas[0].cidade;
++}
+diff --git a/estacao-delivery/regras/projecao-publica.mjs b/estacao-delivery/regras/projecao-publica.mjs
+new file mode 100644
+index 0000000..a09caa0
+--- /dev/null
++++ b/estacao-delivery/regras/projecao-publica.mjs
+@@ -0,0 +1,48 @@
++import { aliasPublico, chaveMidia, caminhoLoja, slugLegado } from "./rota-publica.mjs";
++
++export const urlCidade = (alias, dominio) => "https://" + alias + "." + dominio + "/";
++
++function coordenadasConfiguradas(config) {
++  if (typeof config !== "string" || config.length > 20000) return {};
++  try {
++    const pontos = JSON.parse(config);
++    return pontos && typeof pontos === "object" && !Array.isArray(pontos) ? pontos : {};
++  } catch { return {}; }
++}
++
++export function projetarCidades(lista, rota, geo) {
++  const pontos = coordenadasConfiguradas(geo);
++  return lista.filter(item => aliasPublico(item?.alias) && typeof item.nome === "string").map(({ alias, nome }) => {
++    const ponto = pontos[alias];
++    const valido = Number.isFinite(ponto?.latitude) && Math.abs(ponto.latitude) <= 90 &&
++      Number.isFinite(ponto?.longitude) && Math.abs(ponto.longitude) <= 180;
++    return { alias, nome, url: urlCidade(alias, rota.dominio),
++      ...(valido && { latitude: ponto.latitude, longitude: ponto.longitude }) };
++  });
++}
++
++export function projetarDiretorio(dados, rota, busca, urlCo) {
++  const { alias, nome } = dados.cidade;
++  if (alias !== rota.alias || typeof nome !== "string") throw new Error("Cidade ED divergente");
++  const co = new URL(urlCo);
++  if (co.protocol !== "https:" || co.username || co.password || co.pathname !== "/cardapio.html" || co.search || co.hash)
++    throw new Error("Origem do CO inválida");
++  const cidade = { alias, nome, url: urlCidade(alias, rota.dominio) };
++  const midia = (item, chave) => typeof chave === "string" && chaveMidia.test(chave)
++    ? "/api/foto-cardapio?" + new URLSearchParams({ ed_publica: "1", ed_rota: "/midia/" + alias + item.caminho + "/" + chave })
++    : null;
++  const lojas = dados.lojas.slice(0, 24).filter(item => caminhoLoja(item.caminho) && slugLegado(item.slug_co)).map(item => {
++    co.searchParams.set("loja", item.slug_co);
++    return {
++      nome: item.nome, segmento: item.segmento, bairro: item.bairro,
++      status: item.estado === "aberta" ? "aberta" : "fechada",
++      foto: midia(item, item.foto), logo: midia(item, item.logo), url: co.href
++    };
++  });
++  const atual = rota.host === rota.dominio ? "/" + alias + "/" : "/";
++  const params = new URLSearchParams();
++  if (busca.consulta) params.set("q", busca.consulta);
++  if (dados.proximo_cursor) params.set("cursor", dados.proximo_cursor);
++  return { ...busca, cidade: { ...cidade, url: atual }, canonical: cidade.url, lojas,
++    proxima: dados.proximo_cursor ? atual + "?" + params : null };
++}
+diff --git a/estacao-delivery/regras/rota-publica.mjs b/estacao-delivery/regras/rota-publica.mjs
+new file mode 100644
+index 0000000..e77f82d
+--- /dev/null
++++ b/estacao-delivery/regras/rota-publica.mjs
+@@ -0,0 +1,68 @@
++const dominioEd = "estacaodelivery.com.br";
++const slot = "/api/foto-cardapio";
++const parametros = new Set(["q", "cursor", "ed_publica", "ed_rota"]);
++const aliasDns = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
++const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
++const reservados = new Set([
++  "www", "api", "_ed", "assets", "static", "cardapio", "cardapio.html", "admin", "admin-loja",
++  "central", "preview", "homologacao", ".well-known", "estacao-delivery", "vendor", "pdv",
++  "kds", "monitor", "retirada", "android", "checkout-entrega", "equipe", "lib", "supabase", "tests"
++]);
++
++export const chaveMidia = /^[a-f0-9]{32}$/;
++export const aliasPublico = valor => typeof valor === "string" && aliasDns.test(valor) && !reservados.has(valor) && !/^([0-9]+|xn--.*)$/.test(valor);
++export const slugLegado = valor => typeof valor === "string" && valor.length <= 160 && slug.test(valor);
++export function caminhoLoja(valor) {
++  if (typeof valor !== "string" || !valor.startsWith("/")) return false;
++  const partes = valor.slice(1).split("/");
++  return partes.length <= 2 && partes.every(parte => aliasDns.test(parte));
++}
++
++function dominioConfigurado(valor) {
++  if (valor === undefined || valor === dominioEd) return dominioEd;
++  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.invalid$/.test(valor) ? valor : null;
++}
++
++function hostPublico(host, encaminhado, dominio) {
++  if (typeof host !== "string" || host.length > 127 || !/^[a-z0-9.-]+$/.test(host) ||
++      (encaminhado !== undefined && encaminhado !== host)) return null;
++  if (host === dominio) return { host, alias: null };
++  if (!host.endsWith("." + dominio)) return null;
++  const alias = host.slice(0, -dominio.length - 1);
++  return aliasPublico(alias) ? { host, alias } : null;
++}
++
++export function resolverRotaPublica(req, hostConfigurado) {
++  const dominio = dominioConfigurado(hostConfigurado);
++  if (!dominio) return null;
++  const host = hostPublico(req.headers?.host, req.headers?.["x-forwarded-host"], dominio);
++  if (!host || typeof req.url !== "string" || req.url.length > 2400) return null;
++  const original = req.url.split("?", 1)[0];
++  const encaminhada = req.query?.ed_rota;
++  const path = original === slot ? encaminhada : original;
++  if ((original !== slot && encaminhada !== undefined && encaminhada !== original) ||
++      typeof path !== "string" || path.length > 425 || !/^\/[a-z0-9/-]*$/.test(path) || path.includes("//")) return null;
++  const rota = { ...host, dominio, raiz: "https://" + dominio + "/" };
++  if (path === "/") return { ...rota, modo: host.alias ? "diretorio" : "seletor" };
++  if (original === slot && path.startsWith("/midia/")) {
++    const [, , alias, ...partes] = path.split("/");
++    const chave = partes.pop();
++    const caminho = "/" + partes.join("/");
++    if (aliasPublico(alias) && (!host.alias || host.alias === alias) &&
++        chaveMidia.test(chave ?? "") && caminhoLoja(caminho)) {
++      return { ...rota, alias, modo: "midia", chave, caminho };
++    }
++    return null;
++  }
++  if (host.alias) return null;
++  const alias = path.slice(1).replace(/\/$/, "");
++  return aliasPublico(alias) ? { ...rota, alias, modo: "diretorio" } : null;
++}
++
++export function lerBusca(query = {}) {
++  if (Object.keys(query).some(nome => !parametros.has(nome))) return null;
++  const { q, cursor } = query;
++  if ((q !== undefined && (typeof q !== "string" || q.length > 100 || /[\u0000-\u001f\u007f]/.test(q))) ||
++      (cursor !== undefined && (typeof cursor !== "string" || !/^[a-zA-Z0-9_-]{1,384}$/.test(cursor)))) return null;
++  return { consulta: q?.trim().normalize("NFC") ?? "", cursor: cursor ?? null, noindex: q !== undefined || cursor !== undefined };
++}
+diff --git a/supabase/migrations/20261204101501_ed_diretorio_publico.sql b/supabase/migrations/20261204101501_ed_diretorio_publico.sql
+new file mode 100644
+index 0000000..b539659
+--- /dev/null
++++ b/supabase/migrations/20261204101501_ed_diretorio_publico.sql
+@@ -0,0 +1,73 @@
++begin;
++create view ed_privado.diretorio_4a as
++select l.alias::text alias,l.cidade,l.revisao,l.caminho,l.nome,l.segmento,f.bairro,l.estado,l.empresa_id,
++  e.cardapio_slug slug_co,l.logo,l.foto
++from ed_privado.lojas_publicaveis l
++join ed_privado.rollout r on r.cidade_id=l.cidade_id and r.ed_publica
++join public.empresas e on e.id=l.empresa_id and length(e.cardapio_slug) between 1 and 160
++join ed_privado.publicacoes p on p.empresa_id=l.empresa_id
++join ed_privado.fichas_revisoes f on f.empresa_id=p.empresa_id and f.revisao=p.revisao_aprovada;
++do $$
++begin
++  create collation ed_privado.ordenacao_ed (provider=icu,locale='pt-BR');
++exception when feature_not_supported then
++  create collation ed_privado.ordenacao_ed from pg_catalog."C";
++end
++$$;
++revoke all on ed_privado.diretorio_4a from public,anon,authenticated,service_role;
++create function ed_privado.nome_busca(p_nome text)
++returns text language sql immutable strict set search_path='' as $$
++  select lower(translate(normalize(p_nome,NFD),
++    chr(768)||chr(769)||chr(770)||chr(771)||chr(776)||chr(807)||chr(778)||chr(772),''))
++$$;
++create function public.ed_servico_cidades_publicas()
++returns jsonb language sql stable security definer set search_path='' as $$
++  select coalesce(jsonb_agg(jsonb_build_object('alias',v.alias,'nome',v.cidade) order by v.cidade collate ed_privado.ordenacao_ed,v.alias),'[]')
++  from (select distinct alias,cidade from ed_privado.diretorio_4a) v
++$$;
++create function public.ed_servico_diretorio_pagina(p_alias text,p_busca text,p_cursor text)
++returns jsonb language plpgsql stable security definer set search_path='' as $$
++declare busca text:=ed_privado.nome_busca(btrim(coalesce(p_busca,'')));
++  linha ed_privado.diretorio_4a;
++  depois jsonb;
++  lista jsonb:='[]';
++  proximo text;
++  nome_anterior text;
++  caminho_anterior text;
++  busca_digest text:=encode(sha256(convert_to(busca,'UTF8')),'hex');
++begin
++  if p_alias is null or p_alias collate "C" !~ '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'
++    or char_length(busca)>100 or (p_cursor is not null and  (length(p_cursor)>384 or p_cursor collate "C" !~ '^[A-Za-z0-9_-]+$'))
++    then raise invalid_parameter_value; end if;
++  select * into linha from ed_privado.diretorio_4a where alias=p_alias limit 1;
++  if not found then return null; end if;
++  if p_cursor is not null then
++    begin
++      depois:=convert_from(decode(translate(p_cursor,'-_','+/')||repeat('=',(4-length(p_cursor)%4)%4),'base64'),'UTF8')::jsonb;
++      if jsonb_typeof(depois) is distinct from 'array' or depois->>0 is distinct from p_alias
++        or depois->>1 is distinct from busca_digest
++        or depois->>2 is distinct from linha.revisao::text
++        or coalesce(depois->>3,'') collate "C" !~ '^[0-9a-f]{64}$' then raise invalid_parameter_value; end if;
++      select d.caminho,ed_privado.nome_busca(d.nome) into caminho_anterior,nome_anterior
++      from ed_privado.diretorio_4a d
++      where d.alias=p_alias and strpos(ed_privado.nome_busca(d.nome),busca)>0
++        and encode(sha256(convert_to(d.caminho,'UTF8')),'hex')=depois->>3;
++      if not found then raise invalid_parameter_value; end if;
++    exception when others then raise invalid_parameter_value using message='Cursor inválido'; end;
++  end if;
++  select coalesce(jsonb_agg(to_jsonb(q)-'ordem' order by q.ordem collate ed_privado.ordenacao_ed,q.caminho collate "C"),'[]') into lista
++  from (select caminho,nome,segmento,bairro,estado,slug_co,logo,foto,ed_privado.nome_busca(nome) ordem
++    from ed_privado.diretorio_4a where alias=p_alias and strpos(ed_privado.nome_busca(nome),busca)>0
++      and (caminho_anterior is null or (ed_privado.nome_busca(nome) collate ed_privado.ordenacao_ed,caminho collate "C")
++        >(nome_anterior collate ed_privado.ordenacao_ed,caminho_anterior collate "C"))
++    order by ed_privado.nome_busca(nome) collate ed_privado.ordenacao_ed,caminho collate "C" limit 25) q;
++  if jsonb_array_length(lista)>24 then
++    lista:=lista-24;
++    proximo:=translate(encode(convert_to(jsonb_build_array(p_alias,busca_digest,linha.revisao,encode(sha256(convert_to(lista->23->>'caminho','UTF8')),'hex'))::text,'UTF8'),'base64'),E'+/=\n','-_');
++  end if;
++  return jsonb_build_object('cidade',jsonb_build_object('alias',linha.alias,'nome',linha.cidade),'lojas',lista,'proximo_cursor',proximo);
++end
++$$;
++revoke all on function ed_privado.nome_busca(text),public.ed_servico_cidades_publicas(),public.ed_servico_diretorio_pagina(text,text,text) from public,anon,authenticated,service_role;
++grant execute on function public.ed_servico_cidades_publicas(),public.ed_servico_diretorio_pagina(text,text,text) to service_role;
++commit;
+diff --git a/supabase/migrations/20261204101502_ed_midia_publica.sql b/supabase/migrations/20261204101502_ed_midia_publica.sql
+new file mode 100644
+index 0000000..6ae33f8
+--- /dev/null
++++ b/supabase/migrations/20261204101502_ed_midia_publica.sql
+@@ -0,0 +1,15 @@
++begin;
++create function public.ed_servico_midia_publica(p_alias text,p_caminho text,p_chave text)
++returns text language sql stable security definer set search_path='' as $$
++  select m.objeto_privado
++  from ed_privado.diretorio_4a l
++  join ed_privado.midias m on m.empresa_id=l.empresa_id and m.chave=p_chave
++  join storage.objects o on o.bucket_id='ed-rascunhos' and o.name=m.objeto_privado
++  where l.alias=p_alias and l.caminho=p_caminho
++    and p_chave collate "C" ~ '^[0-9a-f]{32}$'
++    and p_chave in (l.logo,l.foto) and m.mime='image/webp'
++    and m.objeto_privado=l.empresa_id::text||'/'||p_chave||'.webp'
++$$;
++revoke all on function public.ed_servico_midia_publica(text,text,text) from public,anon,authenticated,service_role;
++grant execute on function public.ed_servico_midia_publica(text,text,text) to service_role;
++commit;
+diff --git a/supabase/migrations/20261204101503_ed_quota_publica.sql b/supabase/migrations/20261204101503_ed_quota_publica.sql
+new file mode 100644
+index 0000000..524b93f
+--- /dev/null
++++ b/supabase/migrations/20261204101503_ed_quota_publica.sql
+@@ -0,0 +1,33 @@
++begin;
++create table ed_privado.quota_publica (
++  chave text not null,
++  classe text not null,
++  janela timestamptz not null,
++  usos int not null,
++  primary key(chave,classe)
++);
++create index quota_publica_janela on ed_privado.quota_publica(janela);
++alter table ed_privado.quota_publica enable row level security;
++revoke all on ed_privado.quota_publica from public,anon,authenticated,service_role;
++create function public.ed_servico_limitar_publico(p_chave text,p_classe text)
++returns boolean language plpgsql security definer set search_path='' as $$
++declare janela_nova timestamptz:=date_trunc('minute',clock_timestamp());
++  teto int:=case p_classe when 'pagina' then 60 when 'midia' then 240 end;
++  permitido boolean;
++begin
++  if teto is null or p_chave is null or p_chave collate "C" !~ '^[0-9a-f]{64}$' then raise invalid_parameter_value; end if;
++  delete from ed_privado.quota_publica where ctid in (
++    select ctid from ed_privado.quota_publica where janela<janela_nova-interval '15 minutes'
++    order by janela for update skip locked limit 32
++  );
++  insert into ed_privado.quota_publica as q values(p_chave,p_classe,janela_nova,1)
++  on conflict(chave,classe) do update
++    set janela=greatest(q.janela,janela_nova),usos=case when q.janela<janela_nova then 1 else q.usos+1 end
++    where q.janela<janela_nova or q.usos<teto
++  returning true into permitido;
++  return coalesce(permitido,false);
++end
++$$;
++revoke all on function public.ed_servico_limitar_publico(text,text) from public,anon,authenticated,service_role;
++grant execute on function public.ed_servico_limitar_publico(text,text) to service_role;
++commit;
+diff --git a/tests/estacao-delivery-4a-fixture.mjs b/tests/estacao-delivery-4a-fixture.mjs
+new file mode 100644
+index 0000000..5b4edcd
+--- /dev/null
++++ b/tests/estacao-delivery-4a-fixture.mjs
+@@ -0,0 +1,105 @@
++import assert from "node:assert/strict";
++import { readFile } from "node:fs/promises";
++import sharp from "sharp";
++import slot from "../api/foto-cardapio.mjs";
++import { iniciarBanco, id } from "./estacao-delivery-ca-ambiente.mjs";
++
++export const baseHost = "estacao-teste.invalid";
++export const vila = "vila-ensaio." + baseHost;
++export const outra = "outra-vila." + baseHost;
++export const hostCo = "co-teste.invalid";
++export const chaveMidia = "a".repeat(32);
++export const lojaCafe = id(51);
++
++function parametros(texto) {
++  const query = Object.create(null);
++  for (const [chave, valor] of new URLSearchParams(texto))
++    query[chave] = Object.hasOwn(query, chave) ? [].concat(query[chave], valor) : valor;
++  return query;
++}
++
++export async function montar4A() {
++  const db = await iniciarBanco();
++  const bytes = await sharp({ create: { width: 48, height: 48, channels: 3, background: "#72a27d" } }).webp().toBuffer();
++  const alvoMidia = lojaCafe + "/" + chaveMidia + ".webp";
++  const campos = [
++    ...Array.from({ length: 26 }, (_, i) => [id(51 + i), id(41), "loja-" + (i + 1), i === 0 ? "Café do Bosque" : "Loja Fictícia " + (i + 1)]),
++    [id(77), id(42), "outra-loja", "Café da Serra"]
++  ];
++  for (const [cidade, ibge, nome, alias] of [[id(41),5222005,"Vila Ensaio","vila-ensaio"],[id(42),5220603,"Outra Vila","outra-vila"],[id(43),5215306,"Vila Vazia","vila-vazia"]]) {
++    await db.query("insert into ed_privado.cidades(id,municipio_ibge,uf,nome_exibicao,estado) values($1,$2,'GO',$3,'habilitada')", [cidade,ibge,nome]);
++    await db.query("insert into ed_privado.aliases_cidade(alias,cidade_id,estado) values($1,$2,'canonico')", [alias,cidade]);
++    await db.query("insert into ed_privado.rollout(cidade_id,ed_publica) values($1,false)", [cidade]);
++  }
++  for (const [empresa,cidade,slug,nome] of campos) {
++    await db.query("insert into public.empresas(id,nome,cardapio_slug) values($1,$2,$3)",[empresa,nome,"co-"+slug]);
++    await db.query("insert into ed_privado.estabelecimentos(empresa_id,cidade_id,slug_publico) values($1,$2,$3)",[empresa,cidade,slug]);
++    if (empresa===lojaCafe) {
++      await db.query("insert into storage.objects values('ed-rascunhos',$1)", [alvoMidia]);
++      await db.query("insert into ed_privado.midias(empresa_id,chave,objeto_privado,mime,verificada_em) values($1,$2,$3,'image/webp',now())",
++        [empresa,chaveMidia,alvoMidia]);
++    }
++    await db.query(`insert into ed_privado.fichas_revisoes(empresa_id,revisao,revisao_vinculo,autor_id,nome,segmento,bairro,foto_chave,endereco_comercial,telefone_comercial)
++      values($1,1,1,$2,$3,'Comércio fictício','Centro',$4,'{"logradouro":"DADO PRIVADO"}','+556200000000')`,
++      [empresa,id(1),nome,empresa===lojaCafe?chaveMidia:null]);
++    await db.query("update ed_privado.fichas_revisoes set estado='enviada' where empresa_id=$1",[empresa]);
++    await db.query("select ed_privado.aprovar_ficha($1,1,0,$2)",[empresa,id(1)]);
++  }
++  await db.query("insert into ed_privado.rollout(empresa_id,ed_publica,ed_agenda) values($1,true,true)",[id(52)]);
++  await db.query("insert into ed_privado.agendas(empresa_id,fuso,autor_id) values($1,'America/Sao_Paulo',$2)",[id(52),id(1)]);
++  await db.query(`insert into ed_privado.comandos_agenda values($1,'CG','FECHADO',
++    tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),$2,'Pausa fictícia')`,[id(52),id(1)]);
++
++  Object.assign(process.env,{
++    ED_PUBLICA_HOST:baseHost, ED_PUBLICA_CO_URL:"https://"+hostCo+"/cardapio.html",
++    ED_PUBLICA_SUPABASE_URL:"https://pg-ed.invalid",ED_PUBLICA_SUPABASE_SERVICE_ROLE_KEY:"fixture-ed",
++    ED_PUBLICA_RATE_SECRET:"chave-de-teste-4a-no-ambiente-isolado",ED_PUBLICA_CIDADES_GEO:'{"vila-ensaio":{"latitude":-16.7,"longitude":-48.5}}',
++    SUPABASE_URL:"https://pg-co.invalid",SUPABASE_SERVICE_ROLE_KEY:"fixture-co"
++  });
++  const registro=[];
++  const anterior=globalThis.fetch;
++  globalThis.fetch=async (url,ops) => {
++    const nome=url.pathname.split("/").at(-1);
++    registro.push(nome);
++    if (url.hostname==="pg-co.invalid") {
++      assert.equal(nome,"foto_publica_cardapio");
++      assert.equal(ops.headers.Authorization,"Bearer fixture-co");
++      return Response.json("data:image/webp;base64,"+bytes.toString("base64"));
++    }
++    assert.equal(url.hostname,"pg-ed.invalid");
++    assert.equal(ops.headers.Authorization,"Bearer fixture-ed");
++    if (url.pathname.startsWith("/storage/")) {
++      assert.ok(url.pathname.endsWith("/"+alvoMidia));
++      return new Response(bytes);
++    }
++    assert.match(nome,/^ed_servico_(cidades_publicas|diretorio_pagina|midia_publica|limitar_publico)$/);
++    const dados=Object.values(JSON.parse(ops.body));
++    try {
++      const r=await db.query("select public."+nome+"("+dados.map((_,i)=>"$"+(i+1)).join(",")+") valor",dados);
++      return Response.json(r.rows[0].valor);
++    } catch (erro) {
++      console.log("RPC fictícia",nome,erro.code,erro.message);
++      return Response.json({code:erro.code},{status:400});
++    }
++  };
++
++  const cfg=JSON.parse(await readFile(new URL("../vercel.json",import.meta.url),"utf8"));
++  async function pedir(host,busca,{method="GET",forwarded,ip="127.0.0.1"}={}) {
++    const [path,search]=busca.split("?",2);
++    const query=parametros(search);
++    for (const r of cfg.routes.filter(r=>r.has&&r.dest)) {
++      const partes=new RegExp(r.src).exec(path);
++      if (!partes||!new RegExp(r.has[0].value).test(host)) continue;
++      const destino=r.dest.replace("$1",()=>partes[1]);
++      Object.assign(query,parametros(destino.split("?",2)[1]));
++      break;
++    }
++    const rsp={code:404,headers:{},body:""};
++    if (path!=="/api/foto-cardapio"&&!Object.hasOwn(query,"ed_publica")) return rsp;
++    await slot({method,url:busca,query,headers:{host,"x-forwarded-host":forwarded},socket:{remoteAddress:ip}},{
++      setHeader(k,v){rsp.headers[k.toLowerCase()]=v},status(n){rsp.code=n;return this},end(){},send(b){rsp.body=b}
++    });
++    return rsp;
++  }
++  return {db,pedir,registro,bytes, async fechar(){globalThis.fetch=anterior;await db.close();}};
++}
+diff --git a/tests/estacao-delivery-4a.mjs b/tests/estacao-delivery-4a.mjs
+new file mode 100644
+index 0000000..f5d1024
+--- /dev/null
++++ b/tests/estacao-delivery-4a.mjs
+@@ -0,0 +1,144 @@
++import assert from "node:assert/strict";
++import { test } from "node:test";
++import { createRequire } from "node:module";
++import { mkdir, readFile } from "node:fs/promises";
++import { join } from "node:path";
++import { ferramentas, id, projeto } from "./estacao-delivery-ca-ambiente.mjs";
++import { montar4A, baseHost, vila, outra, hostCo, chaveMidia, lojaCafe } from "./estacao-delivery-4a-fixture.mjs";
++
++const slot="/api/foto-cardapio";
++const { chromium }=createRequire(import.meta.url)(join(ferramentas,"catalogo-browser/node_modules/playwright-core"));
++const capturas=join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4A-DIRETORIO");
++
++async function chrome(h) {
++  const browser=await chromium.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true});
++  const assets=new Set(["/style.css","/cardapio.css","/estacao-delivery/publica.css",
++    "/estacao-delivery/interface/seletor-publico.mjs","/estacao-delivery/regras/localizacao-publica.mjs"]);
++  await mkdir(capturas,{recursive:true});
++  try {
++    for (const width of [360,1280]) {
++      const page=await browser.newPage({viewport:{width,height:800},serviceWorkers:"block",
++        geolocation:{latitude:-16.7,longitude:-48.5,accuracy:15},permissions:["geolocation"]});
++      await page.route("**/*", async r=>{
++        const u=new URL(r.request().url());
++        if (![baseHost,vila,outra].includes(u.hostname)) return r.abort();
++        if (assets.has(u.pathname)) {
++          const body=await readFile(new URL(".."+u.pathname,import.meta.url));
++          return r.fulfill({status:200,contentType:u.pathname.endsWith("css")?"text/css":"text/javascript",body});
++        }
++        const {code,headers,body}=await h.pedir(u.hostname,u.pathname+u.search,{ip:"127.0.0.3"});
++        if (page.isClosed()) return;
++        return r.fulfill({status:code,headers,body}).catch(e=>{if(!page.isClosed())throw e;});
++      });
++      await page.goto("https://"+baseHost+"/#trocar");
++      await page.getByRole("heading",{name:"Escolha sua cidade"}).waitFor();
++      assert.equal(await page.locator('[data-cidade="vila-vazia"]').count(),0);
++      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
++      await page.screenshot({path:join(capturas,"SELETOR-"+width+".png"),fullPage:true});
++      await page.getByRole("button",{name:"Usar minha localização"}).click();
++      await page.getByText("Parece que você está em Vila Ensaio.").waitFor();
++      assert.equal(new URL(page.url()).hostname,baseHost);
++      await page.getByRole("link",{name:"Confirmar cidade"}).click();
++      await page.getByRole("heading",{name:"Vila Ensaio",exact:true}).waitFor();
++      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
++      await page.screenshot({path:join(capturas,"DIRETORIO-"+width+".png"),fullPage:false});
++      const busca=page.getByRole("searchbox");
++      await busca.fill("Não existe");
++      await busca.press("Enter");
++      await page.getByText("Nenhum estabelecimento encontrado").waitFor();
++      await page.getByRole("link",{name:"Limpar busca"}).click();
++      await page.getByText("Café do Bosque",{exact:true}).waitFor();
++      await page.goto("https://"+baseHost+"/");
++      await page.waitForURL("https://"+vila+"/");
++      await page.getByRole("link",{name:"Trocar cidade",exact:true}).first().click();
++      await page.getByRole("heading",{name:"Escolha sua cidade"}).waitFor();
++      await page.waitForLoadState("networkidle");
++      await page.close();
++    }
++    console.log("PASS Chrome real em 360 e 1280 px, seletor, geolocalização confirmada, busca e troca");
++  } finally { await browser.close(); }
++}
++
++test("Diretório, mídia e isolamento da Estação Delivery", async t=>{
++  const h=await montar4A();
++  t.after(()=>h.fechar());
++  const {db,pedir,registro}=h;
++  assert.equal((await pedir(vila,"/")).code,404);
++  assert.doesNotMatch((await pedir(baseHost,"/")).body,/Vila Ensaio/);
++  await db.exec("update ed_privado.rollout set ed_publica=true where cidade_id is not null");
++  const raiz=await pedir(baseHost,"/");
++  assert.match(raiz.body,/Vila Ensaio/);
++  assert.doesNotMatch(raiz.body,/Vila Vazia/);
++  assert.equal((await pedir("vila-vazia."+baseHost,"/")).code,404);
++  const response=await pedir(vila,"/");
++  assert.equal(response.code,200);
++  assert.equal(response.headers["cache-control"],"no-store");
++  assert.match(response.headers["content-security-policy"],/frame-ancestors 'none'/);
++  assert.match(response.body,/O comércio de Vila Ensaio em um só lugar/);
++  assert.match(response.body,/Café do Bosque/);
++  assert.match(response.body,/Fechada/);
++  assert.match(response.body,/https:\/\/co-teste\.invalid\/cardapio\.html\?loja=co-loja-1/);
++  for (const secreto of [lojaCafe,"DADO PRIVADO","+556200000000","fixture-ed","Café da Serra"])
++    assert.ok(!response.body.includes(secreto),secreto+" fora da projeção");
++  assert.equal((response.body.match(/<article/g)??[]).length,24);
++  const cursor=/cursor=([A-Za-z0-9_-]+)/.exec(response.body)?.[1];
++  assert.ok(cursor);
++  assert.equal(((await pedir(vila,"/?cursor="+cursor)).body.match(/<article/g)??[]).length,2);
++  assert.equal((await pedir(outra,"/?cursor="+cursor)).code,400);
++  assert.equal((await pedir(vila,"/?q=algo&cursor="+cursor)).code,400);
++  const busca=await pedir(baseHost,"/vila-ensaio/?q=CAFE");
++  assert.match(busca.body,/Café do Bosque/);
++  assert.doesNotMatch(busca.body,/Café da Serra/);
++  assert.equal(busca.headers["x-robots-tag"],"noindex, nofollow");
++  assert.match((await pedir(vila,"/?q=inexistente")).body,/Nenhum estabelecimento encontrado/);
++  assert.equal((await pedir(vila,"/",{method:"HEAD"})).body,"");
++
++  const leituraAntes=registro.length;
++  assert.equal((await pedir(vila,slot+"?ed_publica=1&ed_publica=2&manifesto=1&loja=co-loja-1")).code,404);
++  for (const p of ["/%2fvila-ensaio","/%252fvila-ensaio","/vila-ensaio//","/./vila-ensaio","/a/../vila-ensaio","/vila-ensaio\\","/api","/_ed","/assets","/static","/admin","/.well-known"])
++    assert.equal((await pedir(baseHost,p)).code,404,p);
++  for (const host of ["falso.invalid","www."+baseHost,"duplo.alias."+baseHost])
++    assert.equal((await pedir(host,slot+"?ed_publica=1&ed_rota=/")).code,404);
++  assert.equal((await pedir(vila,"/",{forwarded:outra})).code,404);
++  assert.equal((await pedir(vila,"/?cidade=outra-vila")).code,400);
++  assert.equal(registro.length,leituraAntes);
++  const chaveEd=process.env.ED_PUBLICA_SUPABASE_SERVICE_ROLE_KEY;
++  try {
++    process.env.ED_PUBLICA_SUPABASE_SERVICE_ROLE_KEY=process.env.SUPABASE_SERVICE_ROLE_KEY;
++    assert.equal((await pedir(vila,"/")).code,503);
++    assert.equal(registro.length,leituraAntes);
++  } finally { process.env.ED_PUBLICA_SUPABASE_SERVICE_ROLE_KEY=chaveEd; }
++  const tecnico=await pedir(vila,slot+"?ed_publica=1&ed_rota=/");
++  assert.equal(tecnico.code,200);
++  assert.equal(tecnico.headers["x-robots-tag"],"noindex, nofollow");
++  const grants=await db.query(`select has_function_privilege('anon','public.ed_servico_diretorio_pagina(text,text,text)','execute') anon,
++    has_function_privilege('authenticated','public.ed_servico_midia_publica(text,text,text)','execute') autenticado,
++    has_function_privilege('service_role','public.ed_servico_diretorio_pagina(text,text,text)','execute') servico`);
++  assert.deepEqual(grants.rows[0],{anon:false,autenticado:false,servico:true});
++  const midia=slot+"?ed_publica=1&ed_rota=/midia/vila-ensaio/loja-1/"+chaveMidia;
++  const foto=await pedir(vila,midia);
++  assert.equal(foto.headers["content-type"],"image/webp");
++  assert.deepEqual(foto.body,h.bytes);
++  assert.equal((await pedir(outra,midia)).code,404);
++  assert.equal((await pedir(vila,midia.replace("/loja-1/","/loja-2/"))).code,404);
++  await chrome(h);
++  await db.query("update ed_privado.publicacoes set estado='despublicada' where empresa_id=$1",[lojaCafe]);
++  assert.equal((await pedir(vila,midia)).code,404);
++  assert.doesNotMatch((await pedir(vila,"/")).body,/Café do Bosque/);
++  assert.equal((await pedir(vila,"/?cursor="+cursor)).code,400);
++  await db.query("insert into painel_privado.central_suspensoes values($1,'suspensa',1)",[id(77)]);
++  assert.equal((await pedir(outra,"/")).code,404);
++  await db.query("update ed_privado.rollout set ed_publica=false where cidade_id=$1",[id(41)]);
++  assert.equal((await pedir(vila,"/")).code,404);
++  for(let i=0;i<60;i++) assert.equal((await pedir(baseHost,"/",{ip:"127.0.0.9"})).code,200);
++  const quota=await pedir(baseHost,"/",{ip:"127.0.0.9"});
++  assert.equal(quota.code,429);
++  assert.equal(quota.headers["retry-after"],"60");
++  assert.deepEqual((await pedir(hostCo,slot+"?id="+lojaCafe+"&v="+chaveMidia)).body,h.bytes);
++  for(const [tipo,entrada] of [["1","cardapio"],["retirada","retirada"]]){
++    const leg=await pedir(hostCo,slot+"?manifesto="+tipo+"&loja=co-loja-1");
++    assert.equal(leg.code,200);
++    assert.equal(JSON.parse(leg.body).start_url,"/"+entrada+".html?loja=co-loja-1");
++  }
++  console.log("PASS rollout, paginação, busca, headers, projeção pública, caminhos, mídia, 429 e fotos/manifestos do CO");
++});

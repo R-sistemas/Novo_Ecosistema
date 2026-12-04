@@ -1,0 +1,20 @@
+Aplicada 20261203104501_ed_ca_controle.sql
+Aplicada 20261203104502_ed_ca_cidades.sql
+Aplicada 20261203104503_ed_ca_vinculos.sql
+Aplicada 20261203104504_ed_ca_moderacao.sql
+Aplicada 20261203104505_ed_ca_agenda.sql
+Aplicada 20261203104506_ed_ca_leituras.sql
+RPC fictícia ed_servico_diretorio_pagina 22023 Cursor inválido
+RPC fictícia ed_servico_diretorio_pagina 22023 Cursor inválido
+PASS Chrome real em 360 e 1280 px, seletor, geolocalização confirmada, busca e troca
+RPC fictícia ed_servico_diretorio_pagina 22023 Cursor inválido
+PASS rollout, paginação, busca, headers, projeção pública, caminhos, mídia, 429 e fotos/manifestos do CO
+✔ Diretório, mídia e isolamento da Estação Delivery (9879.1615ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10742.1158

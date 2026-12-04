@@ -1,0 +1,15 @@
+PASS validacao
+PASS pix
+PASS dinheiro
+PASS credito
+PASS credito-sandbox
+PASS credito-config-alterada
+PASS frete-alterado
+PASS conflito
+PASS repeticao
+PASS metodos
+PASS pino
+PASS memoria
+PASS limpeza
+PASS armazenamento
+14 fluxos de checkout em Chrome aprovados.

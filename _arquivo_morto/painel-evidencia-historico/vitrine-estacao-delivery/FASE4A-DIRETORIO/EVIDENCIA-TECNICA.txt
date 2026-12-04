@@ -1,0 +1,158 @@
+Estado da worktree 4A
+## codex/estacao-delivery-fase4a-diretorio
+ M api/foto-cardapio.mjs
+ M vercel.json
+?? estacao-delivery/dados/publico.mjs
+?? estacao-delivery/interface/diretorio-http.mjs
+?? estacao-delivery/interface/publica.mjs
+?? estacao-delivery/interface/seletor-publico.mjs
+?? estacao-delivery/publica.css
+?? estacao-delivery/regras/localizacao-publica.mjs
+?? estacao-delivery/regras/projecao-publica.mjs
+?? estacao-delivery/regras/rota-publica.mjs
+?? supabase/migrations/20261204101501_ed_diretorio_publico.sql
+?? supabase/migrations/20261204101502_ed_midia_publica.sql
+?? supabase/migrations/20261204101503_ed_quota_publica.sql
+?? tests/estacao-delivery-4a-fixture.mjs
+?? tests/estacao-delivery-4a.mjs
+
+
+Base 4A e commit Fase 3
+10b2bcfd2a82c58724c19c189308d1a5bc015cf1 Integra a Estação Delivery à Gestão Comercial
+
+
+Fase 3
+## codex/estacao-delivery-fase3-cg
+
+
+Novo_Ecosistema
+## main...origin/main
+C:/Users/RAFAEL_C/Desktop/Ecosistema                                                             0cbd493 [main]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/aceite-entry-limit                 0cbd493 [codex/aceite-entry-limit]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-1a                   1a5fc3a [codex/admin-central-1a]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/admin-central-2                    047fd7b [codex/admin-central-2]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/cardapio-adicionais                392d93c [codex/cardapio-adicionais]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/confirmacao-recuperacao-email      5a4e6a1 [codex/confirmacao-recuperacao-email]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/design-painel                      bcec81a [codex/design-painel]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-numeracao                  e11034d [codex/entrega-numeracao]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase1-banco       2eb3dc6 [codex/estacao-delivery-fase1-banco]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase2-ca          a4d966b [codex/estacao-delivery-fase2-ca]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase3-cg          10b2bcf [codex/estacao-delivery-fase3-cg]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/estacao-delivery-fase4a-diretorio  10b2bcf [codex/estacao-delivery-fase4a-diretorio]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fix-limite-funcoes-4a              40ba583 [codex/fix-limite-funcoes-4a]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fixture-painel-central-1b          0cbd493 [codex/fixture-painel-central-1b]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2                  d7cd605 [codex/governanca-lote-2]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/impressao-kds                      738afd1 [codex/impressao-kds]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase1       f165944 (detached HEAD)
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/janela-login-multiloja-fase2       7d09d39 (detached HEAD)
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-6x-pos-pagamento    0cbd493 [codex/licenca-cartao-6x-pos-pagamento]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-cartao-contrato-orders     0cbd493 [codex/licenca-cartao-contrato-orders]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-apro                   0cbd493 [codex/licenca-pix-apro]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenca-pix-piloto                 0cbd493 [codex/licenca-pix-piloto]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/licenciamento-documento-fiscal     93f42a6 [codex/licenciamento-documento-fiscal]
+
+
+REMO
+## main...origin/main
+C:/Users/RAFAEL_C/Desktop/Ecosistema/REMO                                                 ad6b49c [main]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/correcao-remo-prerollout    2b0f388 [codex/correcao-remo-prerollout]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/entrega-sem-cobranca-remo   df3a625 [codex/entrega-sem-cobranca-remo]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador              3dcdedf [codex/fcm-entregador]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/fcm-entregador-fixes        fd2c2c6 [codex/fcm-entregador-fixes]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/governanca-lote-2-remo      c17ecb0 [codex/governanca-lote-2]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/login-multiloja-fase3-remo  e11785d [codex/login-multiloja-fase3-remo]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/portal-pwa                  9c8b033 [codex/portal-pwa]
+C:/Users/RAFAEL_C/Desktop/Ecosistema/_arquivo_morto/worktrees/remo-numero-pedido          146bb27 [codex/numero-pedido-loja]
+
+
+Functions Novo_Ecosistema (12)
+api/asaas-quiosque-webhook.mjs
+api/cadastrar-operador.mjs
+api/checkout-credito-mercado-pago-quiosque.mjs
+api/checkout-credito-mercado-pago-teste.mjs
+api/checkout-pix-mercado-pago-quiosque.mjs
+api/checkout-pix-mercado-pago-teste.mjs
+api/checkout-pix-quiosque.mjs
+api/checkout-pix-sandbox.mjs
+api/foto-cardapio.mjs
+api/mercado-pago-empresa.mjs
+api/mercado-pago-quiosque-webhook.mjs
+api/mercado-pago-teste-webhook.mjs
+
+Functions Central (8)
+central/api/central/ativar-gestor.mjs
+central/api/central/auditoria.mjs
+central/api/central/credencial-mp.mjs
+central/api/central/empresas.mjs
+central/api/central/estacao-delivery.mjs
+central/api/central/licencas.mjs
+central/api/central/onboarding.mjs
+central/api/central/sessao.mjs
+
+Contagem de linhas
+api/foto-cardapio.mjs 34
+estacao-delivery/dados/publico.mjs 59
+estacao-delivery/interface/diretorio-http.mjs 69
+estacao-delivery/interface/publica.mjs 118
+estacao-delivery/interface/seletor-publico.mjs 67
+estacao-delivery/publica.css 33
+estacao-delivery/regras/localizacao-publica.mjs 26
+estacao-delivery/regras/projecao-publica.mjs 48
+estacao-delivery/regras/rota-publica.mjs 68
+supabase/migrations/20261204101501_ed_diretorio_publico.sql 73
+supabase/migrations/20261204101502_ed_midia_publica.sql 15
+supabase/migrations/20261204101503_ed_quota_publica.sql 33
+tests/estacao-delivery-4a-fixture.mjs 105
+tests/estacao-delivery-4a.mjs 144
+vercel.json 32
+
+Verificações
+git diff --check, git apply --check --whitespace=error e node --check OK.
+
+Contratos e consumidores (git grep)
+api/foto-cardapio.mjs:4:  if (Object.hasOwn(req.query ?? {}, "ed_publica")) return (await import("../estacao-delivery/interface/diretorio-http.mjs")).servirDiretorioEd(req, res);
+estacao-delivery/dados/publico.mjs:11:export function conectarEdPublica(ambiente) {
+estacao-delivery/dados/publico.mjs:32:    cidades: () => rpc("ed_servico_cidades_publicas", {}),
+estacao-delivery/dados/publico.mjs:33:    diretorio: (alias, busca, cursor) => rpc("ed_servico_diretorio_pagina", {
+estacao-delivery/dados/publico.mjs:36:    limitar: (chave, classe) => rpc("ed_servico_limitar_publico", { p_chave: chave, p_classe: classe }),
+estacao-delivery/dados/publico.mjs:38:      const objeto = await rpc("ed_servico_midia_publica", { p_alias: alias, p_caminho: caminho, p_chave: chave });
+estacao-delivery/interface/diretorio-http.mjs:3:import { conectarEdPublica } from "../dados/publico.mjs";
+estacao-delivery/interface/diretorio-http.mjs:4:import { lerBusca, resolverRotaPublica } from "../regras/rota-publica.mjs";
+estacao-delivery/interface/diretorio-http.mjs:5:import { projetarCidades, projetarDiretorio } from "../regras/projecao-publica.mjs";
+estacao-delivery/interface/diretorio-http.mjs:6:import { renderizarEstacao } from "./publica.mjs";
+estacao-delivery/interface/diretorio-http.mjs:25:  return req.method === "HEAD" ? res.status(status).end() : res.status(status).send(renderizarEstacao(dados));
+estacao-delivery/interface/diretorio-http.mjs:28:export async function servirDiretorioEd(req, res) {
+estacao-delivery/interface/diretorio-http.mjs:34:  const rota = resolverRotaPublica(req, ambiente.ED_PUBLICA_HOST);
+estacao-delivery/interface/diretorio-http.mjs:44:    const ed = conectarEdPublica(ambiente);
+estacao-delivery/interface/diretorio-http.mjs:57:      const cidades = projetarCidades(await ed.cidades(), rota, ambiente.ED_PUBLICA_CIDADES_GEO);
+estacao-delivery/interface/diretorio-http.mjs:62:    const diretorio = projetarDiretorio(dados, rota, busca, ambiente.ED_PUBLICA_CO_URL);
+estacao-delivery/interface/publica.mjs:97:export function renderizarEstacao({ modo, cidades = [], cidade, lojas = [], consulta = "",
+estacao-delivery/interface/publica.mjs:114:    <link rel="stylesheet" href="/estacao-delivery/publica.css">
+estacao-delivery/interface/publica.mjs:115:    ${inicio && cidades.length ? '<script type="module" src="/estacao-delivery/interface/seletor-publico.mjs"></script>' : ""}
+estacao-delivery/interface/seletor-publico.mjs:1:import { sugerirCidade } from "../regras/localizacao-publica.mjs";
+estacao-delivery/regras/projecao-publica.mjs:13:export function projetarCidades(lista, rota, geo) {
+estacao-delivery/regras/projecao-publica.mjs:24:export function projetarDiretorio(dados, rota, busca, urlCo) {
+estacao-delivery/regras/rota-publica.mjs:35:export function resolverRotaPublica(req, hostConfigurado) {
+supabase/migrations/20261204101501_ed_diretorio_publico.sql:23:create function public.ed_servico_cidades_publicas()
+supabase/migrations/20261204101501_ed_diretorio_publico.sql:28:create function public.ed_servico_diretorio_pagina(p_alias text,p_busca text,p_cursor text)
+supabase/migrations/20261204101501_ed_diretorio_publico.sql:71:revoke all on function ed_privado.nome_busca(text),public.ed_servico_cidades_publicas(),public.ed_servico_diretorio_pagina(text,text,text) from public,anon,authenticated,service_role;
+supabase/migrations/20261204101501_ed_diretorio_publico.sql:72:grant execute on function public.ed_servico_cidades_publicas(),public.ed_servico_diretorio_pagina(text,text,text) to service_role;
+supabase/migrations/20261204101502_ed_midia_publica.sql:2:create function public.ed_servico_midia_publica(p_alias text,p_caminho text,p_chave text)
+supabase/migrations/20261204101502_ed_midia_publica.sql:13:revoke all on function public.ed_servico_midia_publica(text,text,text) from public,anon,authenticated,service_role;
+supabase/migrations/20261204101502_ed_midia_publica.sql:14:grant execute on function public.ed_servico_midia_publica(text,text,text) to service_role;
+supabase/migrations/20261204101503_ed_quota_publica.sql:12:create function public.ed_servico_limitar_publico(p_chave text,p_classe text)
+supabase/migrations/20261204101503_ed_quota_publica.sql:31:revoke all on function public.ed_servico_limitar_publico(text,text) from public,anon,authenticated,service_role;
+supabase/migrations/20261204101503_ed_quota_publica.sql:32:grant execute on function public.ed_servico_limitar_publico(text,text) to service_role;
+tests/estacao-delivery-4a.mjs:15:  const assets=new Set(["/style.css","/cardapio.css","/estacao-delivery/publica.css",
+tests/estacao-delivery-4a.mjs:16:    "/estacao-delivery/interface/seletor-publico.mjs","/estacao-delivery/regras/localizacao-publica.mjs"]);
+tests/estacao-delivery-4a.mjs:97:  assert.equal((await pedir(vila,slot+"?ed_publica=1&ed_publica=2&manifesto=1&loja=co-loja-1")).code,404);
+tests/estacao-delivery-4a.mjs:101:    assert.equal((await pedir(host,slot+"?ed_publica=1&ed_rota=/")).code,404);
+tests/estacao-delivery-4a.mjs:111:  const tecnico=await pedir(vila,slot+"?ed_publica=1&ed_rota=/");
+tests/estacao-delivery-4a.mjs:114:  const grants=await db.query(`select has_function_privilege('anon','public.ed_servico_diretorio_pagina(text,text,text)','execute') anon,
+tests/estacao-delivery-4a.mjs:115:    has_function_privilege('authenticated','public.ed_servico_midia_publica(text,text,text)','execute') autenticado,
+tests/estacao-delivery-4a.mjs:116:    has_function_privilege('service_role','public.ed_servico_diretorio_pagina(text,text,text)','execute') servico`);
+tests/estacao-delivery-4a.mjs:118:  const midia=slot+"?ed_publica=1&ed_rota=/midia/vila-ensaio/loja-1/"+chaveMidia;
+vercel.json:11:    {"src":"^/$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=/","check":true,"caseSensitive":true},
+vercel.json:29:    {"src":"^(/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$))[a-z0-9-]{1,63}/?)$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=$1","caseSensitive":true,"check":true},
+vercel.json:30:    {"src":"^/(?!(?:api|_ed|assets|static|cardapio(?:\\.html)?|admin|admin-loja|central|preview|homologacao|\\.well-known|estacao-delivery|vendor|pdv|kds|monitor|retirada|android|checkout-entrega|equipe|lib|supabase|tests)(?:/|$)).*$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=/rota-invalida.","check":true,"caseSensitive":true}
+
