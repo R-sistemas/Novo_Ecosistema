@@ -15,6 +15,8 @@ create table ed_privado.metricas_diarias (
 
 -- A FK composta impede atribuição de um pedido à empresa de outro tenant.
 -- Não se altera nenhuma coluna nem o formato retornado pelas RPCs de pedido.
+set local lock_timeout = '5s';
+set local statement_timeout = '120s';
 create unique index ed_pedido_empresa on public.pedidos_online(id,empresa_id);
 create table ed_privado.origens_pedido (
   pedido_id uuid primary key,

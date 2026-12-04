@@ -52,9 +52,13 @@ create function ed_privado.ed_atribuir_na_admissao()
 returns trigger language plpgsql security definer set search_path='' as $$
 declare reserva ed_privado.reservas_origem;
 begin
+  if not ed_privado.flag_ativa(new.empresa_id,'ed_co_canonico') then return new; end if;
   perform pg_advisory_xact_lock(hashtextextended(new.id::text,40944));
   delete from ed_privado.reservas_origem where pedido_id=new.id and empresa_id=new.empresa_id returning * into reserva;
-  if not found or reserva.expira_em<=clock_timestamp()
+  if not found then return new; end if;
+  -- A mudança de rollout usa a mesma linha da empresa com FOR UPDATE.
+  perform 1 from public.empresas where id=new.empresa_id for share;
+  if reserva.expira_em<=clock_timestamp()
     or not ed_privado.flag_ativa(new.empresa_id,'ed_co_canonico') then return new; end if;
   perform public.ed_servico_atribuir_pedido(new.id,new.empresa_id,
     case when reserva.alias is null then 'direto' else 'vitrine' end,reserva.alias);
@@ -73,7 +77,10 @@ returns jsonb language sql stable security definer set search_path='' as $$
       jsonb_build_object('entrega',e.oferece_entrega,'retirada',
         coalesce(r.retirada_habilitada and r.validado_em is not null,false)))
       else '{}'::jsonb end ||
-    case when ed_privado.co_atribuivel(p_slug,null,null) is not null and ed_privado.co_legado_atribuivel(e.id) then '{"ed_atribuicao":true}'::jsonb else '{}'::jsonb end
+    case when ed_privado.co_legado_atribuivel(e.id) then
+      case when ed_privado.co_atribuivel(p_slug,null,null) is not null then '{"ed_atribuicao":true}'::jsonb
+        else '{}'::jsonb end
+      else '{}'::jsonb end
   from public.empresas e left join ed_privado.retirada r on r.empresa_id=e.id where e.cardapio_slug=p_slug
 $$;
 revoke all on function ed_privado.co_legado_atribuivel(uuid),ed_privado.co_atribuivel(text,text,text),ed_privado.ed_atribuir_na_admissao(),
