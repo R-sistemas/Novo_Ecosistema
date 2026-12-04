@@ -28,8 +28,10 @@ export function prepararAcoesEd(ctx, admiteCompra) {
   if (!ctx.ed) return;
   const grupo = document.getElementById("acoes-ed-co");
   const canonical = new URL(ctx.ed.caminho, ctx.ed.base).href;
-  if (location.hash === "#origem=vitrine") {
-    history.replaceState({ ...history.state, edVitrine: canonical }, "", location.pathname + location.search);
+  const marcador = /^#origem=vitrine(?:&prova=([A-Za-z0-9_.-]{1,700}))?$/.exec(location.hash);
+  if (marcador) {
+    history.replaceState({ ...history.state, edVitrine: canonical, edProva: marcador[1] ?? null },
+      "", location.pathname + location.search);
   }
   if (history.state?.edVitrine === canonical && !grupo.querySelector("[data-voltar-ed]")) {
     const a = document.createElement("a");
@@ -79,5 +81,5 @@ export async function atualizarSuporteEd(ctx, pedido, resumo) {
     link.textContent = "Falar com a loja no WhatsApp";
     document.getElementById("andamento-pedido").append(link);
   }
-  link.href = "https://wa.me/" + numero.slice(1);
+  link.href = "https://wa.me/" + numero.slice(1) + "?" + new URLSearchParams({text:"Olá! Preciso de ajuda com um pedido."});
 }

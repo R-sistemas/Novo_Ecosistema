@@ -11,7 +11,7 @@ export function mostrarEnderecoConfirmado(endereco) {
   aviso.textContent = "Endereço de retirada · " + endereco;
 }
 
-export function prepararRecebimento({ estrutura, opcoes, seletor, slug, carrinho, aoRetirar }) {
+export function prepararRecebimento({ estrutura, opcoes, seletor, slug, carrinho, aoRetirar, prepararOrigem }) {
   const botoes = [...seletor.querySelectorAll("[data-recebimento]")];
   const retirada = criar("form", null, { class: "panel ed-checkout-retirada" });
   const nome = campo("Seu nome", "cliente", { required: "", maxlength: 100 });
@@ -84,6 +84,7 @@ export function prepararRecebimento({ estrutura, opcoes, seletor, slug, carrinho
     botoes.forEach(b => { b.disabled = true; });
     erro.textContent = "";
     try {
+      await prepararOrigem?.(tentativa.id);
       const id = await enviarRetirada(slug, tentativa.id, cliente, itens);
       const endereco = await enderecoRetirada(slug, id).catch(() => null);
       await aoRetirar(id, endereco);

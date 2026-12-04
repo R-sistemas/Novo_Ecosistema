@@ -29,6 +29,14 @@ export function conectarEdPublica(ambiente) {
   }
 
   return {
+    contar: (alias, evento, caminho, origem) => rpc("ed_servico_contar", {
+      p_alias: alias, p_evento: evento, p_caminho: caminho, p_origem: origem
+    }),
+    reservar: (pedido, slug, alias, caminho, vitrine) => rpc("ed_servico_reservar_origem", {
+      p_pedido: pedido, p_slug: slug, p_alias: alias, p_caminho: caminho, p_vitrine: vitrine
+    }),
+    indexacao: (alias, caminho) => rpc("ed_servico_indexacao", { p_alias: alias, p_caminho: caminho }),
+    pwa: () => rpc("ed_servico_pwa_raiz", {}),
     cidades: () => rpc("ed_servico_cidades_publicas", {}),
     diretorio: (alias, busca, cursor) => rpc("ed_servico_diretorio_pagina", {
       p_alias: alias, p_busca: busca, p_cursor: cursor

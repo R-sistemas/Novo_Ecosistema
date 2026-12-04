@@ -42,6 +42,6 @@ export async function iniciarCheckoutEntrega(opcoes) {
   configurarConfirmacao(ctx);
   if (seletor) prepararRecebimento({
     estrutura: ctx, opcoes: opcoes.recebimento, seletor, slug: ctx.slug,
-    carrinho: ctx.carrinho, aoRetirar: opcoes.aoRetirar
+    carrinho: ctx.carrinho, aoRetirar: opcoes.aoRetirar, prepararOrigem: ctx.prepararOrigem
   });
 }

@@ -72,7 +72,7 @@ export async function montar4A() {
       assert.ok(url.pathname.endsWith("/"+alvoMidia));
       return new Response(bytes);
     }
-    assert.match(nome,/^ed_servico_(cidades_publicas|diretorio_pagina|midia_publica|limitar_publico|co_canonico)$/);
+    assert.match(nome,/^ed_servico_(cidades_publicas|diretorio_pagina|midia_publica|limitar_publico|co_canonico|contar|reservar_origem|indexacao|pwa_raiz)$/);
     const dados=Object.values(JSON.parse(ops.body));
     try {
       const r=await db.query("select public."+nome+"("+dados.map((_,i)=>"$"+(i+1)).join(",")+") valor",dados);
@@ -84,19 +84,19 @@ export async function montar4A() {
   };
 
   const cfg=JSON.parse(await readFile(new URL("../vercel.json",import.meta.url),"utf8"));
-  async function pedir(host,busca,{method="GET",forwarded,ip="127.0.0.1"}={}) {
+  async function pedir(host,busca,{method="GET",forwarded,ip="127.0.0.1",headers={},body}={}) {
     const [path,search]=busca.split("?",2);
     const query=parametros(search);
-    for (const r of cfg.routes.filter(r=>r.has&&r.dest)) {
+    for (const r of cfg.routes.filter(r=>r.dest&&(r.has||r.src==="^(/_ed/origem)$"))) {
       const partes=new RegExp(r.src).exec(path);
-      if (!partes||!new RegExp(r.has[0].value).test(host)) continue;
+      if (!partes||(r.has&&!new RegExp(r.has[0].value).test(host))) continue;
       const destino=r.dest.replace("$1",()=>partes[1]);
       Object.assign(query,parametros(destino.split("?",2)[1]));
       break;
     }
     const rsp={code:404,headers:{},body:""};
     if (path!=="/api/foto-cardapio"&&!Object.hasOwn(query,"ed_publica")) return rsp;
-    await slot({method,url:busca,query,headers:{host,"x-forwarded-host":forwarded},socket:{remoteAddress:ip}},{
+    await slot({method,url:busca,query,body,headers:{...headers,host,"x-forwarded-host":forwarded},socket:{remoteAddress:ip}},{
       setHeader(k,v){rsp.headers[k.toLowerCase()]=v},status(n){rsp.code=n;return this},end(){},send(b){rsp.body=b}
     });
     return rsp;

@@ -8,12 +8,13 @@ import { montar4A, baseHost, vila, outra, hostCo, chaveMidia, lojaCafe } from ".
 
 const slot="/api/foto-cardapio";
 const { chromium }=createRequire(import.meta.url)(join(ferramentas,"catalogo-browser/node_modules/playwright-core"));
-const capturas=join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4A-DIRETORIO");
+const capturas=process.env.ED_TEST_EVIDENCIA ?? join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4A-DIRETORIO");
 
 async function chrome(h) {
   const browser=await chromium.launch({executablePath:"C:/Program Files/Google/Chrome/Application/chrome.exe",headless:true});
   const assets=new Set(["/style.css","/cardapio.css","/estacao-delivery/publica.css",
-    "/estacao-delivery/interface/seletor-publico.mjs","/estacao-delivery/regras/localizacao-publica.mjs"]);
+    "/estacao-delivery/interface/seletor-publico.mjs","/estacao-delivery/regras/localizacao-publica.mjs",
+    "/estacao-delivery/dados/eventos-publicos.mjs"]);
   await mkdir(capturas,{recursive:true});
   try {
     for (const width of [360,1280]) {

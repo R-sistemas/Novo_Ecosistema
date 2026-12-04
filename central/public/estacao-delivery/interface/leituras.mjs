@@ -34,8 +34,10 @@ export async function metricas(ctx, filtro) {
     if (!Number.isFinite(dias) || dias < 0 || dias > 30) throw new Error("Informe um período de até 31 dias.");
     ctx.voltar(c => metricas(c, dados));
   });
+  const nomeEvento = { visita_cidade: "Visita", escolha_cidade: "Escolha de cidade", troca_cidade: "Troca de cidade",
+    clique_co: "Clique para o cardápio", pedido_atribuido: "Pedido atribuído" };
   const nomeOrigem = { vitrine: "Vitrine", direto: "Link direto" };
   return bloco("Métricas da ED", form, tabela(["Dia UTC", "Cidade", "Loja", "Evento", "Origem", "Total"],
-    linhas.map(m => [m.dia, m.cidade, m.loja, m.evento === "visita_cidade" ? "Visita" : "Chegada ao cardápio",
+    linhas.map(m => [m.dia, m.cidade, m.loja, nomeEvento[m.evento] ?? m.evento,
       nomeOrigem[m.origem] ?? "—", Number(m.contador).toLocaleString("pt-BR")]), "Nenhuma métrica no período."));
 }

@@ -13,6 +13,7 @@ import { opcoesRecebimento } from "../../estacao-delivery/regras/recebimento.mjs
 import { enderecoRetirada } from "../../estacao-delivery/dados/checkout.mjs";
 import { mostrarEnderecoConfirmado } from "../../estacao-delivery/interface/checkout-retirada.mjs";
 import { atualizarUrlPedido, lerContextoEd, prepararAcoesEd } from "./canonico.mjs";
+import { configurarOrigemCo } from "./origem-ed.mjs";
 const el = id => document.getElementById(id);
 
 export function iniciarCardapio() {
@@ -29,6 +30,7 @@ export function iniciarCardapio() {
     const menu = await consultarCardapio({ p_slug: ctx.p_slug });
     if (!menu) throw new Error("Cardápio indisponível.");
     Object.assign(ctx, criarContexto(location.search, menu, ed), { ocupado: true });
+    ctx.prepararOrigem = configurarOrigemCo(ctx, menu);
     const opcoes = await consultarOpcoesMP(ctx.p_slug).catch(() => null);
     ctx.opcoesMP = typeof opcoes?.pix === "boolean" ? opcoes : null;
     if (ctx.pixTeste && ctx.opcoesMP?.pix) {
@@ -99,7 +101,7 @@ export function iniciarCardapio() {
         el("contexto-cardapio").hidden = false;
       }
       await iniciarCheckoutEntrega({
-        slug: ctx.p_slug, menu, carrinho: ctx.carrinho, recebimento,
+        slug: ctx.p_slug, menu, carrinho: ctx.carrinho, recebimento, prepararOrigem: ctx.prepararOrigem,
         async aoRetirar(id, endereco) {
           ctx.p_id = id;
           ctx.parametros.set("pedido", id);

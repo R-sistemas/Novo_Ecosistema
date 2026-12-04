@@ -1,5 +1,6 @@
 const dominioEd = "estacaodelivery.com.br";
 const slot = "/api/foto-cardapio";
+const especiais = { "/_ed/evento": "evento", "/_ed/origem": "origem", "/robots.txt": "robots", "/sitemap.xml": "sitemap", "/_ed/capa.png": "capa", "/ed.webmanifest": "manifesto", "/ed-sw.js": "worker" };
 const parametros = new Set(["q", "cursor", "ed_publica", "ed_rota"]);
 const aliasDns = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -32,15 +33,23 @@ function hostPublico(host, encaminhado, dominio) {
   return aliasPublico(alias) ? { host, alias } : null;
 }
 
-export function resolverRotaPublica(req, hostConfigurado) {
+export function resolverRotaPublica(req, hostConfigurado, urlLegada) {
   const dominio = dominioConfigurado(hostConfigurado);
   if (!dominio) return null;
-  const host = hostPublico(req.headers?.host, req.headers?.["x-forwarded-host"], dominio);
-  if (!host || typeof req.url !== "string" || req.url.length > 2400) return null;
+  let host = hostPublico(req.headers?.host, req.headers?.["x-forwarded-host"], dominio);
+  if (typeof req.url !== "string" || req.url.length > 2400) return null;
   const original = req.url.split("?", 1)[0];
   const encaminhada = req.query?.ed_rota;
   const path = original === slot ? encaminhada : original;
-  if ((original !== slot && encaminhada !== undefined && encaminhada !== original) ||
+  if (!host && path === "/_ed/origem" && typeof urlLegada === "string") {
+    const legado = URL.parse(urlLegada);
+    if (legado?.protocol === "https:" && req.headers?.host === legado.host &&
+        [undefined, legado.host].includes(req.headers?.["x-forwarded-host"]))
+      host = { host: legado.host, alias: null, legado: true };
+  }
+  if (!host || (original !== slot && encaminhada !== undefined && encaminhada !== original)) return null;
+  if (Object.hasOwn(especiais, path)) return { ...host, dominio, raiz: "https://" + dominio + "/", modo: especiais[path] };
+  if (
       typeof path !== "string" || path.length > 425 || !/^\/[a-z0-9/-]*$/.test(path) || path.includes("//")) return null;
   const rota = { ...host, dominio, raiz: "https://" + dominio + "/" };
   if (path === "/") return { ...rota, modo: host.alias ? "diretorio" : "seletor" };

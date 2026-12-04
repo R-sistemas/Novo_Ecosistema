@@ -1,3 +1,5 @@
+import { arteEd, descricaoCidade, tagsSociais } from "../regras/cabecalho-publico.mjs";
+
 export const html = valor => String(valor ?? "").replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
@@ -30,7 +32,7 @@ function seletor(cidades, raiz) {
   const lista = cidades.map(c => {
     const coords = Number.isFinite(c.latitude) && Number.isFinite(c.longitude)
       ? ` data-latitude="${c.latitude}" data-longitude="${c.longitude}"` : "";
-    return `<a class="item ed-cidade" href="${html(link(c.url))}" data-cidade="${html(c.alias)}"${coords}>
+    return `<a class="item ed-cidade" href="${html(link(c.url))}" data-cidade="${html(c.alias)}"${c.prova ? ` data-ed-prova="${html(c.prova)}"` : ""}${coords}>
       <span class="sem-foto" aria-hidden="true">◇</span>
       <div><h2>${html(c.nome)}</h2>${c.uf ? `<p>${html(c.uf)}</p>` : ""}</div>
       <span class="ed-seta" aria-hidden="true">›</span></a>`;
@@ -50,19 +52,20 @@ function seletor(cidades, raiz) {
 }
 
 function cartao(loja) {
+  const dimensao = loja.evento ? ` data-ed-caminho="${html(loja.caminho)}"` : "";
   const nome = html(loja.nome);
   const destino = html(link(loja.url));
   const foto = [loja.foto, loja.logo].find(url => typeof url === "string" && /^\/(?![\/\\])[^\s\\]*$/.test(url));
   const aberta = loja.status === "aberta";
   return `<article class="item">
-    <a class="produto-detalhe" href="${destino}" aria-label="Abrir o cardápio de ${nome}">
+    <a class="produto-detalhe" href="${destino}"${dimensao} aria-label="Abrir o cardápio de ${nome}">
       ${foto ? `<img src="${html(foto)}" alt="" loading="lazy" decoding="async">`
     : '<span class="sem-foto" aria-hidden="true">◇</span>'}
       <div class="legenda"><h3>${nome}</h3><p>${html(loja.segmento)}</p>
       ${loja.bairro ? `<p>${html(loja.bairro)}</p>` : ""}</div>
     </a><div class="rodape-produto ed-rodape-card">
       <span class="selo ed-selo${aberta ? "" : " ed-fechada"}">${aberta ? "Aberta" : "Fechada"}</span>
-      <a class="secundario" href="${destino}" aria-label="Ver cardápio de ${nome}">Ver cardápio</a>
+      <a class="secundario" href="${destino}"${dimensao} aria-label="Ver cardápio de ${nome}">Ver cardápio</a>
     </div></article>`;
 }
 
@@ -96,12 +99,12 @@ function mensagem(modo, raiz) {
 }
 
 export function renderizarEstacao({ modo, cidades = [], cidade, lojas = [], consulta = "",
-  proxima, raiz = "/", canonical, noindex = false }) {
+  proxima, raiz = "/", canonical, noindex = false, seo = false, evento = false, pwa = "" }) {
   const lista = modo === "diretorio";
   const inicio = modo === "seletor";
   const titulo = lista ? cidade.nome + " | Estação Delivery" : "Estação Delivery";
-  const descricao = lista ? "O comércio de " + cidade.nome + " em um só lugar. Shopping virtual com entrega."
-    : "Escolha sua cidade na Estação Delivery.";
+  const descricao = lista ? descricaoCidade(cidade.nome) : "Escolha sua cidade na Estação Delivery.";
+  const imagem = canonical && new URL(lista ? "/_ed/capa.png" : arteEd, canonical).href;
   const conteudo = lista ? diretorio(cidade, lojas, consulta, proxima, raiz)
     : inicio ? seletor(cidades, raiz) : mensagem(modo, raiz);
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
@@ -109,11 +112,14 @@ export function renderizarEstacao({ modo, cidades = [], cidade, lojas = [], cons
     <meta name="description" content="${html(descricao)}">
     <meta name="theme-color" content="#175d2d">
     <title>${html(titulo)}</title>
+    ${seo && canonical ? tagsSociais({titulo,descricao,canonical,imagem}, html) : ""}
     ${(noindex || consulta || (!lista && !inicio)) ? '<meta name="robots" content="noindex,follow">' : ""}
     ${canonical ? `<link rel="canonical" href="${html(link(canonical))}">` : ""}
     <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/cardapio.css">
     <link rel="stylesheet" href="/estacao-delivery/publica.css">
     ${inicio && cidades.length ? '<script type="module" src="/estacao-delivery/interface/seletor-publico.mjs"></script>' : ""}
+    ${evento && lista ? '<script type="module" src="/estacao-delivery/interface/eventos-publicos.mjs"></script>' : ""}
+    ${pwa}
     </head><body>${abertura(lista ? cidade : null, raiz)}<main class="limite">${conteudo}
     ${rodape(raiz, lista ? cidade.url : raiz)}</body></html>`;
 }

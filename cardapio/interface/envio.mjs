@@ -35,7 +35,7 @@ export function configurarEnvio(ctx) {
         const totalCentavos = ctx.carrinho.total();
         const { abrirCreditoTeste } = await import("../../credito-teste.mjs");
         await abrirCreditoTeste({
-          totalCentavos, ...cartao,
+          totalCentavos, ...cartao, prepararOrigem: ctx.prepararOrigem,
           aoRecusar: id => { ctx.tentativa.id = id; },
           pedido: { p_slug: ctx.p_slug, p_mesa: ctx.p_mesa, p_itens, p_cliente, p_id: ctx.tentativa.id }
         }, async id => {
@@ -76,6 +76,7 @@ export function configurarEnvio(ctx) {
         const dados = { p_slug: ctx.p_slug, p_mesa: ctx.p_mesa, p_itens, p_cliente, p_id: ctx.tentativa.id };
         if (ctx.entrega) ctx.parametros.set("entrega", ctx.entregaTeste ? "teste" : "sim");
         else if (!ctx.entregaTeste && !ctx.entregaQuiosque) ctx.parametros.delete("entrega");
+        await ctx.prepararOrigem?.(dados.p_id);
         if (pix) {
           await ctx.mostrarPix({ ...dados, cpfCnpj, endereco, pagamento, frete_centavos });
           if (ctx.pixMercadoPagoQuiosque || ctx.pixMercadoPagoTeste) ctx.parametros.set("pix", "mercado-pago");

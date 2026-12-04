@@ -33,6 +33,7 @@ export async function abrirCreditoTeste(dados, aoEnviar) {
             if (configuracaoDesatualizada) throw new Error("Atualize a página antes de pagar.");
             mensagem.textContent = "Verificando pagamento…";
             try {
+              await dados.prepararOrigem?.(dados.pedido.p_id);
               const ambiente = sandbox ? "teste" : "quiosque";
               const resposta = await fetch("/api/checkout-credito-mercado-pago-" + ambiente, {
                 method: "POST", headers: { "Content-Type": "application/json" },

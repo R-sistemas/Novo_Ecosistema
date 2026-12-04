@@ -35,7 +35,7 @@ export function projetarDiretorio(dados, rota, busca, urlCo) {
   const lojas = dados.lojas.slice(0, 24).filter(item => caminhoLoja(item.caminho) && slugLegado(item.slug_co)).map(item => {
     co.searchParams.set("loja", item.slug_co);
     return {
-      nome: item.nome, segmento: item.segmento, bairro: item.bairro,
+      caminho: item.caminho, slug: item.slug_co, nome: item.nome, segmento: item.segmento, bairro: item.bairro,
       status: item.estado === "aberta" ? "aberta" : "fechada",
       foto: urlMidiaPublica(alias, item.caminho, item.foto), logo: urlMidiaPublica(alias, item.caminho, item.logo),
       url: item.co_canonico === true ? new URL(item.caminho, cidade.url).href + "#origem=vitrine" : co.href

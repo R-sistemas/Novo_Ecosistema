@@ -47,6 +47,7 @@ export function configurarConfirmacao(ctx) {
       const assinatura = JSON.stringify([dados, cartao]);
       if (ctx.estado.tentativa?.assinatura !== assinatura) ctx.estado.tentativa = { id: crypto.randomUUID(), assinatura };
       dados.p_id = ctx.estado.tentativa.id;
+      if (ctx.estado.metodo !== "credit") await ctx.prepararOrigem?.(dados.p_id);
       if (ctx.estado.metodo === "pix") { await ctx.aoPix(dados); ctx.salvarDados(); await ctx.aoConfirmar(dados.p_id, "pix"); }
       else if (ctx.estado.modalidade === "na_entrega") {
         const { ok, status, resultado } = await registrarEntrega(dados);
@@ -62,7 +63,7 @@ export function configurarConfirmacao(ctx) {
         el("barra-cardapio").hidden = true;
         await abrirCreditoTeste({
           totalCentavos: ctx.subtotal() + ctx.estado.frete,
-          ...cartao,
+          ...cartao, prepararOrigem: ctx.prepararOrigem,
           aoRecusar: id => { ctx.estado.tentativa.id = id; },
           pedido: { ...dados }, aoFreteAlterado(novoFrete) {
             el("painel-credito-teste").hidden = true;

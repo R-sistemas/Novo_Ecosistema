@@ -1,3 +1,4 @@
+import { contarEvento } from "../dados/eventos-publicos.mjs";
 import { sugerirCidade } from "../regras/localizacao-publica.mjs";
 
 const chave = "ed:cidade:v1";
@@ -12,8 +13,20 @@ const painel = document.getElementById("ed-sugestao");
 const status = document.getElementById("ed-localizacao-status");
 const confirmar = document.getElementById("ed-confirmar");
 
-function guardar(alias) {
-  try { localStorage.setItem(chave, alias); } catch { /* A navegação por link continua disponível. */ }
+function registrarSnapshot(cidade) {
+  document.documentElement.dataset.edCidadeEscolhida = cidade.nome;
+  navigator.serviceWorker?.controller?.postMessage({ tipo: "cidade", nome: cidade.nome });
+}
+
+function guardar(cidade) {
+  let anterior;
+  try {
+    anterior = localStorage.getItem(chave);
+    localStorage.setItem(chave, cidade.alias);
+  } catch { /* A navegação por link continua disponível. */ }
+  if (cidade.link.dataset.edProva && anterior !== cidade.alias)
+    contarEvento(cidades.some(c => c.alias === anterior) ? "troca_cidade" : "escolha_cidade", { prova: cidade.link.dataset.edProva });
+  registrarSnapshot(cidade);
 }
 
 function retomar() {
@@ -21,7 +34,7 @@ function retomar() {
   try {
     const alias = localStorage.getItem(chave);
     const anterior = cidades.find(cidade => cidade.alias === alias);
-    if (anterior) location.replace(anterior.link.href);
+    if (anterior) { registrarSnapshot(anterior); location.replace(anterior.link.href); }
     else if (alias) localStorage.removeItem(chave);
   } catch { /* A seleção manual permanece disponível. */ }
 }
@@ -33,13 +46,13 @@ function mostrar(cidade) {
   }
   document.getElementById("ed-cidade-sugerida").textContent = "Parece que você está em " + cidade.nome + ".";
   confirmar.href = cidade.link.href;
-  confirmar.onclick = () => guardar(cidade.alias);
+  confirmar.onclick = () => guardar(cidade);
   painel.hidden = false;
   confirmar.focus();
 }
 
 for (const cidade of cidades) {
-  cidade.link.addEventListener("click", () => guardar(cidade.alias));
+  cidade.link.addEventListener("click", () => guardar(cidade));
 }
 if (navigator.geolocation && cidades.some(cidade => Number.isFinite(cidade.latitude) && Number.isFinite(cidade.longitude))) {
   localizar.hidden = false;

@@ -7,14 +7,14 @@ import { baseHost, vila, outra, hostCo } from "./estacao-delivery-4a-fixture.mjs
 import { caminhoCafe, mesaCafe, mesaOutra, enderecoRetirada, codigoPix } from "./estacao-delivery-4b-fixture.mjs";
 
 const { chromium }=createRequire(import.meta.url)(join(ferramentas,"catalogo-browser/node_modules/playwright-core"));
-const destino=join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4B-CO-CANONICO");
+const destino=process.env.ED_TEST_EVIDENCIA ?? join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4B-CO-CANONICO");
 const co="https://"+vila+caminhoCafe;
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWQAAAABJRU5ErkJggg==","base64");
 const mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".png":"image/png",".svg":"image/svg+xml"};
 const permitidas=new Set(["ver_cardapio","acompanhar_pedido","opcoes_mp_cardapio","metodos_checkout_publico",
   "pagamento_na_entrega_disponivel","pix_online_disponivel","enviar_pedido","ed_checkout_retirada","ed_enviar_retirada","ed_co_suporte_pedido"]);
 
-async function pagina(browser,h,width) {
+export async function pagina(browser,h,width) {
   const p=await browser.newPage({viewport:{width,height:860},serviceWorkers:"block"});
   p.setDefaultTimeout(9000);
   const rpc=[];
@@ -34,11 +34,13 @@ async function pagina(browser,h,width) {
         return await r.fulfill({status:code,headers,json:body});
       }
       const caminho=u.pathname, tipo=mime[extname(caminho)];
-      if(tipo&&caminho.startsWith("/")&&!caminho.includes("..")){
+      if(tipo&&caminho.startsWith("/")&&!caminho.startsWith("/_ed/")&&!caminho.includes("..")){
         const corpo=await readFile(new URL(".."+caminho,import.meta.url)).catch(()=>null);
         if(corpo)return await r.fulfill({body:corpo,contentType:tipo});
       }
-      const {code,headers,body}=await h.pedir(u.hostname,caminho+u.search,{ip:"127.0.0.8",method:r.request().method()});
+      const pedido=r.request(), post=pedido.method()==="POST";
+      const {code,headers,body}=await h.pedir(u.hostname,caminho+u.search,{ip:"127.0.0.8",method:pedido.method(),
+        ...(post&&{body:pedido.postData(),headers:pedido.headers()})});
       if(!p.isClosed())await r.fulfill({status:code,headers,body});
     } catch(e) {
       if(!p.isClosed())throw e;
@@ -52,7 +54,7 @@ async function encomendar(p) {
   await p.locator("#ver-pedido").click();
 }
 
-async function testarEntrega(p) {
+export async function testarEntrega(p, pelaVitrine = true) {
   await encomendar(p);
   assert.equal(await p.getByText(enderecoRetirada,{exact:false}).count(),0);
   await p.locator('[name="nome"]').fill("Consumidor do ensaio");
@@ -65,7 +67,7 @@ async function testarEntrega(p) {
   await p.getByRole("link",{name:"Falar com a loja no WhatsApp"}).waitFor();
   assert.equal(new URL(p.url()).pathname,caminhoCafe);
   assert.equal(new URL(p.url()).searchParams.get("loja"),null);
-  await p.getByRole("link",{name:"Voltar à Estação Delivery"}).waitFor();
+  if (pelaVitrine) await p.getByRole("link",{name:"Voltar à Estação Delivery"}).waitFor();
   return new URL(p.url()).searchParams.get("pedido");
 }
 
