@@ -1,6 +1,6 @@
 import { dadosProduto, opcoesDeVitrine, textosProduto } from "../../pdv/regras/produto.mjs";
 import { paraReais } from "../../pdv/regras/moeda.mjs";
-import { otimizarImagem } from "../../imagens-cardapio.mjs";
+import { lerFotoProduto } from "../../imagens-cardapio.mjs";
 
 export function prepararEditor(dialogo, aoSalvar) {
   const form = dialogo.querySelector("form");
@@ -37,7 +37,7 @@ export function prepararEditor(dialogo, aoSalvar) {
         ...Object.fromEntries(opcoesDeVitrine.map(campo => [campo, el[campo].checked]))
       });
       dados.ativo = el.ativo.checked;
-      if (el.foto.files[0]) dados.foto_cardapio = await otimizarImagem(el.foto.files[0]);
+      if (el.foto.files[0]) dados.foto_cardapio = await lerFotoProduto(el.foto.files[0]);
       else if (el.remover_foto.checked) dados.foto_cardapio = null;
       await aoSalvar(produtoId, dados);
       dialogo.close();

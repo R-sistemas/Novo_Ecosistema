@@ -9,7 +9,7 @@ import { caminhoCafe, mesaCafe, montar4B, outroPedido } from "./estacao-delivery
 import { chromeDaFase4C } from "./estacao-delivery-4c-browser.mjs";
 import { conferirPwa4C } from "./estacao-delivery-4c-pwa.mjs";
 
-const out=join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4C-METRICAS-SEO-PWA");
+const out=process.env.ED_TEST_EVIDENCIA ?? join(projeto,"_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE4C-METRICAS-SEO-PWA");
 const proximo=req=>req.body.match(/#origem=vitrine&amp;prova=([\w.-]+)/)?.[1];
 
 test("4C · métricas, admissão, SEO e PWA nas origens fictícias",async t=>{

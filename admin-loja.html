@@ -178,7 +178,7 @@
       <label>Categoria <input name="categoria" maxlength="60"></label>
       <label>Venda <select name="modo"><option value="unidade">Unidade</option><option value="peso">Por peso</option></select></label>
       <label><span data-preco>Preço unitário (R$)</span> <input name="preco" type="number" min="0.01" step="0.01" required></label>
-      <label>Foto do cardápio <input name="foto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label>Foto do cardápio <input name="foto" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="limite-foto-produto"><small id="limite-foto-produto">PNG, JPEG ou WebP de até 3 MiB.</small></label>
     </div>
     <label>Descrição <textarea name="descricao" maxlength="500"></textarea></label>
     <label>Composição <textarea name="composicao" maxlength="500"></textarea></label>

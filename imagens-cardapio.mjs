@@ -1,4 +1,16 @@
-export async function otimizarImagem(arquivo, { lado = 640, limite = 60000, quadrada = true } = {}) {
+import { maxFotoProduto, tiposFotoProduto, erroFotoProduto } from "./foto-produto-limites.mjs";
+
+export async function lerFotoProduto(arquivo) {
+  if (!tiposFotoProduto.includes(arquivo.type) || arquivo.size > maxFotoProduto) throw new Error(erroFotoProduto);
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(leitor.result);
+    leitor.onerror = () => reject(new Error("Não foi possível ler a foto selecionada."));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
+async function otimizarImagem(arquivo, { lado = 640, limite = 60000, quadrada = true } = {}) {
   if (!["image/png","image/jpeg","image/webp"].includes(arquivo.type) || arquivo.size > 8 * 1024 * 1024) {
     throw new Error("Escolha uma imagem PNG, JPEG ou WebP de até 8 MB.");
   }

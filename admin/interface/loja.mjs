@@ -73,7 +73,10 @@ el("aba-equipe").onclick = () => mostrarArea("equipe");
 el("aba-preferencias").onclick = () => mostrarArea("preferencias");
 const editar = prepararEditor(el("editor"), async (id, dados) => {
   try { await gravarProduto(empresa, id, dados); }
-  catch (erro) { throw new Error(mensagem(erro)); }
+  catch (erro) {
+    if (erro.status === 422 && erro.message !== "produto_invalido") throw erro;
+    throw new Error(mensagem(erro));
+  }
   aviso(id ? "Produto atualizado." : "Produto cadastrado.");
   await carregar(cursores[indice], indice);
 });

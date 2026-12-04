@@ -7,7 +7,7 @@ import sharp from "sharp";
 import { projeto, ferramentas } from "./estacao-delivery-ca-ambiente.mjs";
 
 const require = createRequire(import.meta.url);
-const saida = join(projeto, "_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE3-CG");
+const saida = process.env.ED_TEST_EVIDENCIA ?? join(projeto, "_arquivo_morto/painel-evidencia-historico/vitrine-estacao-delivery/FASE3-CG");
 const chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 
 async function pagina(browser, h, width) {
