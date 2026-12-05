@@ -74,28 +74,29 @@ Regras práticas derivadas:
 - **Proteção de dados não comerciais não prevalece sobre decisão arquitetural**: quando houver conflito entre preservar um registro fictício e executar uma mudança estrutural correta, a mudança estrutural vence.
 - Registros reais futuros (pós-lançamento) não se enquadram nesta diretriz — qualquer tratamento deles exige regra própria.
 
-## Regra inviolável — MEMÓRIA PERSISTENTE DO AUDITOR (Devin) — criada em 05/12/2026
+## Regra inviolável — MEMÓRIA PERSISTENTE DAS IAs (Devin e Codex) — criada em 05/12/2026
 
-**Origem:** o proprietário identificou que pareceres e decisões emitidos apenas no chat se perdiam entre sessões — o Codex não consegue ler a conversa e o auditor não retinha o contexto. A partir de agora, NADA que tenha valor de governança pode existir só no chat.
+**Origem:** o proprietário identificou que pareceres e decisões emitidos apenas no chat se perdiam entre sessões — o Codex não consegue ler a conversa e o auditor não retinha o contexto. A partir de agora, NADA que tenha valor de governança pode existir só no chat. **A regra vincula TODAS as IAs do ecossistema: auditor (Devin) e executor (Codex).**
 
-### 1. Persistência obrigatória
+### 1. Persistência obrigatória — vale para ambas as IAs
 
-- **Todo parecer de auditoria, veredito, GO/NO-GO e relatório de investigação DEVE ser gravado em arquivo `.md`** dentro de `_arquivo_morto/painel-evidencia-historico/<dominio>/` (ou pasta de evidência equivalente do módulo), ANTES de encerrar o turno. Responder no chat sem persistir = entrega incompleta.
+- **Todo parecer de auditoria, veredito, GO/NO-GO e relatório de investigação do auditor DEVE ser gravado em arquivo `.md`** dentro de `_arquivo_morto/painel-evidencia-historico/<dominio>/` (ou pasta de evidência equivalente do módulo), ANTES de encerrar o turno. Responder no chat sem persistir = entrega incompleta.
+- **Todo relatório de execução do Codex** (já praticado) deve continuar sendo gravado em arquivo de evidência do domínio, incluindo: o que foi executado, evidências, pendências, comandos de autorização solicitados e estado final do ambiente.
 - Toda **decisão do proprietário** (aprovações, escolhas de domínio/marca, autorizações de janela, aceite de incrementos) deve ser registrada em arquivo no momento em que for tomada — nunca depender de memória de conversa.
 - Todo **comando emitido ao Codex** deve ter sua essência registrada (pode ser o próprio relatório/enunciado salvo em arquivo), para que sessões futuras saibam o que foi ordenado e o que falta.
 
-### 2. Releitura obrigatória antes de auditar
+### 2. Releitura obrigatória antes de trabalhar — vale para ambas as IAs
 
-Antes de iniciar QUALQUER auditoria ou parecer, o auditor deve reler, nesta ordem:
+**Antes de qualquer auditoria (Devin) ou janela de execução (Codex), a IA deve reler, nesta ordem:**
 
 1. Este `AGENTS.md` (regras vigentes);
 2. `PLANO.md` (escopo e fila);
 3. `_arquivo_morto/GOVERNANCA_IAs/CONTEXTO_RETOMADA_CODEX_2026-12-04.md` (ou o contexto de retomada mais recente);
 4. `_arquivo_morto/CHECKLIST_PRE_LANCAMENTO.md` (estado dos itens);
-5. Os relatórios de evidência do domínio auditado (pasta `painel-evidencia-historico/<modulo>/`), incluindo pareceres anteriores do auditor.
+5. Os relatórios de evidência do domínio em questão (pasta `painel-evidencia-historico/<modulo>/`), incluindo pareceres anteriores do auditor e relatórios anteriores do executor.
 
-Só depois de atualizar o contexto interno é que a investigação começa.
+Só depois de atualizar o contexto interno é que o trabalho começa. **Sessão nova = releitura obrigatória, sem exceção.**
 
 ### 3. Observância
 
-Esta regra tem o mesmo peso das demais regras invioláveis. O auditor que emitir parecer sem arquivo persistido ou sem releitura prévia está em desconformidade com o processo de governança.
+Esta regra tem o mesmo peso das demais regras invioláveis. Qualquer IA que emitir parecer/relatório sem arquivo persistido ou iniciar trabalho sem releitura prévia está em desconformidade com o processo de governança.
