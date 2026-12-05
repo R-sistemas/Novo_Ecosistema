@@ -1,6 +1,14 @@
 import manifestCardapio from "../lib/manifest-cardapio.mjs";
 
 export default async function handler(req, res) {
+  const host = req.headers?.host;
+  if (req.method === "HEAD" && req.headers?.["x-ed-runtime-probe"] === "__MARKER__" &&
+      req.query?.ed_publica === "1" && ["estacaodelivery.com.br", "vps.estacaodelivery.com.br"].includes(host)) {
+    const encaminhado = req.headers["x-forwarded-host"];
+    res.setHeader("X-ED-Sonda-Host", host);
+    res.setHeader("X-ED-Sonda-Forwarded-Host", encaminhado === undefined ? "ausente" :
+      /^[a-z0-9.-]{1,127}$/.test(encaminhado) ? encaminhado : "invalido");
+  }
   if (Object.hasOwn(req.query ?? {}, "ed_publica")) return (await import("../estacao-delivery/interface/diretorio-http.mjs")).servirDiretorioEd(req, res);
   if (req.query?.ed_midia === "1") return (await import("../lib/ed-midia.mjs")).midiaEd(req, res);
   if (req.method !== "GET") return res.status(405).end();
