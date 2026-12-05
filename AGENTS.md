@@ -100,3 +100,19 @@ Só depois de atualizar o contexto interno é que o trabalho começa. **Sessão 
 ### 3. Observância
 
 Esta regra tem o mesmo peso das demais regras invioláveis. Qualquer IA que emitir parecer/relatório sem arquivo persistido ou iniciar trabalho sem releitura prévia está em desconformidade com o processo de governança.
+
+## Regra inviolável — WIP ÚNICO: PROIBIDO ACÚMULO DE COMANDOS (criada em 05/12/2026)
+
+**Origem:** com o rodízio de contas do Codex, o saldo semanal se esgota em ritmo imprevisível (horas de uso por dia). Comandos empilhados sem execução ficam "órfãos" — ninguém sabe o que está pendente, em que estado parou, ou se já foi parcialmente executado por outra sessão.
+
+### Regras
+
+1. **No máximo UM comando/janela de execução ativa por vez.** Enquanto uma tarefa não foi concluída, auditada e aceita, não se emite o próximo comando ao Codex.
+2. **Fila explícita, não implícita:** a fila de trabalho vive no `CHECKLIST_PRE_LANCAMENTO.md` e no `PLANO.md`. Um item só entra "em execução" quando o comando for emitido — nunca deixar comandos emitidos sem acompanhamento.
+3. **Troca de conta/licença só com trabalho commitado e reportado:** antes de alternar para a segunda licença, o Codex deve ter commitado tudo na branch e gravado o relatório de estado. Trabalho não commitado é trabalho em risco.
+4. **Se uma tarefa atravessar a troca de licença,** a sessão nova DEVE começar pela releitura obrigatória (regra de memória persistente) e confirmar o ponto exato onde a anterior parou — via git log + relatório de evidência, nunca por suposição.
+5. **Comando não executado não acumula:** se uma licença expirar com comando emitido e não iniciado, o proprietário decide explicitamente se mantém, reformula ou descarta — não se presume continuidade.
+
+### Observância
+
+Violação desta regra é motivo de rejeição: comando emitido sem trilha, tarefa paralela não auditada ou trabalho não commitado na troca de executor configuram acúmulo indevido.
