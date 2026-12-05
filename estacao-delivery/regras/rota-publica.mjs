@@ -1,23 +1,11 @@
+import { aliasPublico, caminhoLoja, caminhoReservado } from "./identificadores-publicos.mjs";
+export { aliasPublico, caminhoLoja, slugLegado } from "./identificadores-publicos.mjs";
+
 const dominioEd = "estacaodelivery.com.br";
 const slot = "/api/foto-cardapio";
 const especiais = { "/_ed/evento": "evento", "/_ed/origem": "origem", "/robots.txt": "robots", "/sitemap.xml": "sitemap", "/_ed/capa.png": "capa", "/ed.webmanifest": "manifesto", "/ed-sw.js": "worker" };
 const parametros = new Set(["q", "cursor", "ed_publica", "ed_rota"]);
-const aliasDns = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const reservados = new Set([
-  "www", "api", "_ed", "assets", "static", "cardapio", "cardapio.html", "admin", "admin-loja",
-  "central", "preview", "homologacao", ".well-known", "estacao-delivery", "vendor", "pdv",
-  "kds", "monitor", "retirada", "android", "checkout-entrega", "equipe", "lib", "supabase", "tests"
-]);
-
 export const chaveMidia = /^[a-f0-9]{32}$/;
-export const aliasPublico = valor => typeof valor === "string" && aliasDns.test(valor) && !reservados.has(valor) && !/^([0-9]+|xn--.*)$/.test(valor);
-export const slugLegado = valor => typeof valor === "string" && valor.length <= 160 && slug.test(valor);
-export function caminhoLoja(valor) {
-  if (typeof valor !== "string" || !valor.startsWith("/")) return false;
-  const partes = valor.slice(1).split("/");
-  return partes.length <= 2 && partes.every(parte => aliasDns.test(parte));
-}
 
 function dominioConfigurado(valor) {
   if (valor === undefined || valor === dominioEd) return dominioEd;
@@ -65,14 +53,14 @@ export function resolverRotaPublica(req, hostConfigurado, urlLegada) {
   }
   if (host.alias) {
     const primeiro = path.split("/")[1];
-    return caminhoLoja(path) && !reservados.has(primeiro)
+    return caminhoLoja(path) && !caminhoReservado(primeiro)
       ? { ...rota, modo: "cardapio", caminho: path } : null;
   }
   const [alias, ...loja] = path.slice(1).split("/");
   if (!aliasPublico(alias)) return null;
   if (loja.length === 0 || (loja.length === 1 && loja[0] === "")) return { ...rota, alias, modo: "diretorio" };
   const caminho = "/" + loja.join("/");
-  return caminhoLoja(caminho) && !reservados.has(loja[0])
+  return caminhoLoja(caminho) && !caminhoReservado(loja[0])
     ? { ...rota, alias, modo: "cardapio", caminho } : null;
 }
 

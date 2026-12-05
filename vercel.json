@@ -5,6 +5,8 @@
     "api/checkout-pix-mercado-pago-teste.mjs": {"maxDuration":45}
   },
   "routes": [
+    {"src":"^/_ed/(?:origem|evento)$","has":[{"type":"query","key":"ed_publica"}],"status":400,"headers":{"X-Robots-Tag":"noindex, nofollow"},"caseSensitive":true},
+    {"src":"^/_ed/(?:origem|evento)$","has":[{"type":"query","key":"ed_rota"}],"status":400,"headers":{"X-Robots-Tag":"noindex, nofollow"},"caseSensitive":true},
     {"src":"^(/_ed/origem)$","dest":"/api/foto-cardapio?ed_publica=1&ed_rota=$1","check":true,"caseSensitive":true},
     {"src":"^(/(?:_ed/(?:evento|capa\\.png)|robots\\.txt|sitemap\\.xml|ed\\.webmanifest|ed-sw\\.js))$","has":[{"type":"host","value":"^(?:[a-z0-9-]+\\.)*(?:estacaodelivery\\.com\\.br|estacao-teste\\.invalid)$"}],"dest":"/api/foto-cardapio?ed_publica=1&ed_rota=$1","check":true,"caseSensitive":true},
     {"src":"^/estacao-delivery/pwa/worker\\.js$","status":404,"caseSensitive":true},

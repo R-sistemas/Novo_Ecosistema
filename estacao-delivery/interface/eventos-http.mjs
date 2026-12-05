@@ -51,8 +51,10 @@ export async function responderPostEd(req, res, rota, ed, classe, env, origemQuo
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   if (env.ED_METRICAS !== "1") return res.status(404).end();
   if (req.method !== "POST") { res.setHeader("Allow", "POST"); return res.status(405).end(); }
-  const [caminho, consulta] = req.url.split("?", 2);
-  if ((caminho !== "/api/foto-cardapio" && consulta !== undefined) || Object.keys(req.query ?? {}).some(k => k !== "ed_publica" && k !== "ed_rota") ||
+  const internos = new Map([["ed_publica", "1"], ["ed_rota", "/_ed/" + classe]]);
+  const consulta = new URL(req.url, "https://" + rota.host).searchParams;
+  if (Object.entries(req.query ?? {}).some(([chave, valor]) => internos.get(chave) !== valor) ||
+      [...consulta].some(([chave, valor]) => internos.get(chave) !== valor || consulta.getAll(chave).length !== 1) ||
       req.headers.origin !== "https://" + rota.host) return res.status(400).end();
   if (!await ed.limitar(origemQuota(), classe)) { res.setHeader("Retry-After", "60"); return res.status(429).end(); }
   const dados = corpo(req);

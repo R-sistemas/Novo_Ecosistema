@@ -87,6 +87,9 @@ export async function montar4A() {
   async function pedir(host,busca,{method="GET",forwarded,ip="127.0.0.1",headers={},body}={}) {
     const [path,search]=busca.split("?",2);
     const query=parametros(search);
+    const bloqueio=cfg.routes.find(r=>r.status===400 && r.src && r.has?.[0]?.type==="query"
+      && new RegExp(r.src).test(path) && Object.hasOwn(query,r.has[0].key));
+    if (bloqueio) return {code:400,headers:bloqueio.headers,body:""};
     for (const r of cfg.routes.filter(r=>r.dest&&(r.has||r.src==="^(/_ed/origem)$"))) {
       const partes=new RegExp(r.src).exec(path);
       if (!partes||(r.has&&!new RegExp(r.has[0].value).test(host))) continue;
@@ -96,7 +99,9 @@ export async function montar4A() {
     }
     const rsp={code:404,headers:{},body:""};
     if (path!=="/api/foto-cardapio"&&!Object.hasOwn(query,"ed_publica")) return rsp;
-    await slot({method,url:busca,query,body,headers:{...headers,host,"x-forwarded-host":forwarded},socket:{remoteAddress:ip}},{
+    const url=method==="POST" && /^\/_ed\/(?:origem|evento)$/.test(path)
+      ? path+"?"+new URLSearchParams(query) : busca;
+    await slot({method,url,query,body,headers:{...headers,host,"x-forwarded-host":forwarded},socket:{remoteAddress:ip}},{
       setHeader(k,v){rsp.headers[k.toLowerCase()]=v},status(n){rsp.code=n;return this},end(){},send(b){rsp.body=b}
     });
     return rsp;

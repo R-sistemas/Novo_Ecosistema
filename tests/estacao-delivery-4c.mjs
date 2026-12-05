@@ -64,6 +64,7 @@ test("4C · métricas, admissão, SEO e PWA nas origens fictícias",async t=>{
   }
   assert.equal((await post(vila,"/_ed/evento?forjado=1",{tipo:"pagina_cidade"})).code,400);
   assert.equal((await post(vila,"/_ed/evento?ed_publica=1",{tipo:"pagina_cidade"})).code,400);
+  assert.equal((await post(vila,"/_ed/evento?ed_rota=%2F_ed%2Fevento",{tipo:"pagina_cidade"})).code,400);
   assert.equal((await post(vila,"/_ed/evento",{tipo:"pagina_cidade"},{origin:"https://"+outra})).code,400);
   assert.equal((await post(vila,"/_ed/evento",{tipo:"clique_co",caminho:"/outra-loja"})).code,404);
 

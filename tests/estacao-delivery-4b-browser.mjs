@@ -11,6 +11,9 @@ const destino=process.env.ED_TEST_EVIDENCIA ?? join(projeto,"_arquivo_morto/pain
 const co="https://"+vila+caminhoCafe;
 const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWQAAAABJRU5ErkJggg==","base64");
 const mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".png":"image/png",".svg":"image/svg+xml"};
+const configVercel=JSON.parse(await readFile(new URL("../vercel.json",import.meta.url),"utf8"));
+const bloqueios=configVercel.routes.filter(regra=>regra.status===404 && regra.src && !regra.has && !regra.dest)
+  .map(regra=>new RegExp(regra.src,regra.caseSensitive ? "" : "i"));
 const permitidas=new Set(["ver_cardapio","acompanhar_pedido","opcoes_mp_cardapio","metodos_checkout_publico",
   "pagamento_na_entrega_disponivel","pix_online_disponivel","enviar_pedido","ed_checkout_retirada","ed_enviar_retirada","ed_co_suporte_pedido"]);
 
@@ -34,6 +37,7 @@ export async function pagina(browser,h,width) {
         return await r.fulfill({status:code,headers,json:body});
       }
       const caminho=u.pathname, tipo=mime[extname(caminho)];
+      if(bloqueios.some(regra=>regra.test(caminho)))return await r.fulfill({status:404});
       if(tipo&&caminho.startsWith("/")&&!caminho.startsWith("/_ed/")&&!caminho.includes("..")){
         const corpo=await readFile(new URL(".."+caminho,import.meta.url)).catch(()=>null);
         if(corpo)return await r.fulfill({body:corpo,contentType:tipo});

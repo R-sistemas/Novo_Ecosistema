@@ -1,4 +1,4 @@
-import { caminhoLoja, aliasPublico, slugLegado } from "../../estacao-delivery/regras/rota-publica.mjs";
+import { caminhoLoja, aliasPublico, slugLegado } from "../../estacao-delivery/regras/identificadores-publicos.mjs";
 import { consultarSuporteEd } from "../dados/pedidos.mjs";
 
 export function lerContextoEd() {
