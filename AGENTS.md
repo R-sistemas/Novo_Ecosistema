@@ -73,3 +73,29 @@ Regras práticas derivadas:
 - **Segurança técnica continua obrigatória**: isolamento por empresa, autenticação, segredos fora do repositório, idempotência e transações seguem valendo — a diretriz dispensa proteção de *dados*, não de *código*.
 - **Proteção de dados não comerciais não prevalece sobre decisão arquitetural**: quando houver conflito entre preservar um registro fictício e executar uma mudança estrutural correta, a mudança estrutural vence.
 - Registros reais futuros (pós-lançamento) não se enquadram nesta diretriz — qualquer tratamento deles exige regra própria.
+
+## Regra inviolável — MEMÓRIA PERSISTENTE DO AUDITOR (Devin) — criada em 05/12/2026
+
+**Origem:** o proprietário identificou que pareceres e decisões emitidos apenas no chat se perdiam entre sessões — o Codex não consegue ler a conversa e o auditor não retinha o contexto. A partir de agora, NADA que tenha valor de governança pode existir só no chat.
+
+### 1. Persistência obrigatória
+
+- **Todo parecer de auditoria, veredito, GO/NO-GO e relatório de investigação DEVE ser gravado em arquivo `.md`** dentro de `_arquivo_morto/painel-evidencia-historico/<dominio>/` (ou pasta de evidência equivalente do módulo), ANTES de encerrar o turno. Responder no chat sem persistir = entrega incompleta.
+- Toda **decisão do proprietário** (aprovações, escolhas de domínio/marca, autorizações de janela, aceite de incrementos) deve ser registrada em arquivo no momento em que for tomada — nunca depender de memória de conversa.
+- Todo **comando emitido ao Codex** deve ter sua essência registrada (pode ser o próprio relatório/enunciado salvo em arquivo), para que sessões futuras saibam o que foi ordenado e o que falta.
+
+### 2. Releitura obrigatória antes de auditar
+
+Antes de iniciar QUALQUER auditoria ou parecer, o auditor deve reler, nesta ordem:
+
+1. Este `AGENTS.md` (regras vigentes);
+2. `PLANO.md` (escopo e fila);
+3. `_arquivo_morto/GOVERNANCA_IAs/CONTEXTO_RETOMADA_CODEX_2026-12-04.md` (ou o contexto de retomada mais recente);
+4. `_arquivo_morto/CHECKLIST_PRE_LANCAMENTO.md` (estado dos itens);
+5. Os relatórios de evidência do domínio auditado (pasta `painel-evidencia-historico/<modulo>/`), incluindo pareceres anteriores do auditor.
+
+Só depois de atualizar o contexto interno é que a investigação começa.
+
+### 3. Observância
+
+Esta regra tem o mesmo peso das demais regras invioláveis. O auditor que emitir parecer sem arquivo persistido ou sem releitura prévia está em desconformidade com o processo de governança.
